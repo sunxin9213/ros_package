@@ -43,14 +43,35 @@
 #include <geometry_msgs/Point.h>
 #include <boost/thread.hpp>
 
+/**
+ * @file costmap_2d.h
+ * @brief 定义二维代价地图(costmap)的核心数据结构和操作接口
+ * 
+ * 本文件包含Costmap2D类，用于维护机器人导航的二维栅格代价地图。
+ * 代价地图将世界坐标映射到栅格坐标，每个栅格单元包含一个代价值，
+ * 用于表示该位置的行走难度（0=自由，255=障碍物）。
+ * 
+ * 主要功能:
+ * - 世界坐标与栅格坐标的双向转换
+ * - 代价值的设置和读取
+ * - 多边形操作（填充、轮廓）
+ * - 光线追踪算法（Bresenham）
+ * - 地图的复制和移动
+ */
+
 namespace costmap_2d
 {
 
-// convenient for storing x/y point pairs
+/**
+ * @struct MapLocation
+ * @brief 栅格坐标对结构体
+ * 
+ * 用于存储栅格地图中的位置，坐标范围为[0, size_x)和[0, size_y)
+ */
 struct MapLocation
 {
-  unsigned int x;
-  unsigned int y;
+  unsigned int x;  ///< 栅格X坐标
+  unsigned int y;  ///< 栅格Y坐标
 };
 
 /**
@@ -233,16 +254,24 @@ public:
    */
   double getResolution() const;
 
+  /**
+   * @brief 设置默认代价值
+   * @param c 新的默认代价值
+   */
   void setDefaultValue(unsigned char c)
   {
     default_value_ = c;
   }
 
+  /**
+   * @brief 获取默认代价值
+   * @return 当前的默认代价值
+   */
   unsigned char getDefaultValue()
   {
     return default_value_;
   }
-
+  //在代价地图上标记一个凸多边形区域，将该区域内的所有栅格代价值统一设置为指定值
   /**
    * @brief  Sets the cost of a convex polygon to a desired value
    * @param polygon The polygon to perform the operation on
@@ -251,13 +280,14 @@ public:
    */
   bool setConvexPolygonCost(const std::vector<geometry_msgs::Point>& polygon, unsigned char cost_value);
 
+  //使用Bresenham射线追踪算法，计算多边形边界上经过的所有栅格位置
   /**
    * @brief  Get the map cells that make up the outline of a polygon
    * @param polygon The polygon in map coordinates to rasterize
    * @param polygon_cells Will be set to the cells contained in the outline of the polygon
    */
   void polygonOutlineCells(const std::vector<MapLocation>& polygon, std::vector<MapLocation>& polygon_cells);
-
+  //计算凸多边形内部（包括边界）的所有栅格位置，用于多边形区域填充
   /**
    * @brief  Get the map cells that fill a convex polygon
    * @param polygon The polygon in map coordinates to rasterize
@@ -298,16 +328,17 @@ public:
   }
 
 protected:
+  //拷贝一部分地图数据，从源地图的指定窗口复制到当前地图的指定位置
   /**
    * @brief  Copy a region of a source map into a destination map
    * @param  source_map The source map
    * @param sm_lower_left_x The lower left x point of the source map to start the copy
    * @param sm_lower_left_y The lower left y point of the source map to start the copy
-   * @param sm_size_x The x size of the source map
+   * @param sm_size_x The x size of the source map//用来计算index
    * @param  dest_map The destination map
    * @param dm_lower_left_x The lower left x point of the destination map to start the copy
    * @param dm_lower_left_y The lower left y point of the destination map to start the copy
-   * @param dm_size_x The x size of the destination map
+   * @param dm_size_x The x size of the destination map//用来计算index
    * @param region_size_x The x size of the region to copy
    * @param region_size_y The y size of the region to copy
    */
@@ -346,7 +377,7 @@ protected:
    * @param size_y The y size to use for map initialization
    */
   virtual void initMaps(unsigned int size_x, unsigned int size_y);
-
+  //沿着两点之间的直线追踪，在路径上的每个栅格执行指定操作
   /**
    * @brief  Raytrace a line and apply some action at each step
    * @param  at The action to take... a functor
@@ -390,7 +421,19 @@ protected:
 
 private:
   /**
-   * @brief  A 2D implementation of Bresenham's raytracing algorithm... applies an action at each step
+   * @brief Bresenham二维射线追踪算法的模板实现
+   * 
+   * 这是一个通用的光线追踪算法，使用Bresenham算法实现。通过模板参数ActionType
+   * 可以在光线路径上的每一步执行任意操作（如标记栅格代价、收集穿过的栅格等）。
+   * 
+   * @param at 在每一步执行的操作函数对象
+   * @param abs_da 主方向上的绝对距离
+   * @param abs_db 次方向上的绝对距离
+   * @param error_b 次方向的误差项（初值为abs_da/2）
+   * @param offset_a 主方向上每步的栅格偏移
+   * @param offset_b 次方向上每步的栅格偏移
+   * @param offset 当前栅格在一维数组中的索引
+   * @param max_length 追踪的最大步数
    */
   template<class ActionType>
     inline void bresenham2D(ActionType at, unsigned int abs_da, unsigned int abs_db, int error_b, int offset_a,
@@ -411,47 +454,85 @@ private:
       at(offset);
     }
 
+  /**
+   * @brief 求整数的符号
+   * @param x 输入整数
+   * @return 1 如果x>0，-1 如果x<=0
+   */
   inline int sign(int x)
   {
     return x > 0 ? 1.0 : -1.0;
   }
 
-  mutex_t* access_;
-protected:
-  unsigned int size_x_;
-  unsigned int size_y_;
-  double resolution_;
-  double origin_x_;
-  double origin_y_;
-  unsigned char* costmap_;
-  unsigned char default_value_;
+  mutex_t* access_;  ///< 递归互斥锁，用于线程安全的地图访问
 
+protected:
+  unsigned int size_x_;           ///< 地图X方向的栅格数量
+  unsigned int size_y_;           ///< 地图Y方向的栅格数量
+  double resolution_;             ///< 栅格分辨率（米/栅格）
+  double origin_x_;               ///< 地图原点的世界坐标X值
+  double origin_y_;               ///< 地图原点的世界坐标Y值
+  unsigned char* costmap_;        ///< 代价地图数据，一维数组存储（行主序）
+  unsigned char default_value_;   ///< 初始化和重置时使用的默认代价值
+
+  /**
+   * @class MarkCell
+   * @brief 标记栅格代价值的函数对象
+   * 
+   * 用于Bresenham光线追踪算法，在光线路径上的每个栅格处将其代价值设置为指定值。
+   * 这是一个仿函数（函数对象），可以与raytraceLine模板函数配合使用。
+   */
   class MarkCell
   {
   public:
+    /**
+     * @brief MarkCell构造函数
+     * @param costmap 地图数据指针
+     * @param value 要设置的代价值
+     */
     MarkCell(unsigned char* costmap, unsigned char value) :
         costmap_(costmap), value_(value)
     {
     }
+    /**
+     * @brief 仿函数调用操作符，在指定偏移处设置代价值
+     * @param offset 栅格在一维数组中的索引
+     */
     inline void operator()(unsigned int offset)
     {
       costmap_[offset] = value_;
     }
   private:
-    unsigned char* costmap_;
-    unsigned char value_;
+    unsigned char* costmap_;  ///< 指向代价地图数据的指针
+    unsigned char value_;      ///< 要设置的代价值
   };
 
+  /**
+   * @class PolygonOutlineCells
+   * @brief 收集多边形轮廓上的栅格单元的函数对象
+   * 
+   * 用于Bresenham光线追踪算法，收集光线路径上经过的所有栅格位置。
+   * 通过将一维数组索引转换为二维坐标，将经过的栅格位置添加到结果向量中。
+   */
   class PolygonOutlineCells
   {
   public:
+    /**
+     * @brief PolygonOutlineCells构造函数
+     * @param costmap 常量引用，用于坐标转换
+     * @param char_map 地图数据指针（未使用但保留用于接口一致性）
+     * @param cells 输出向量，将收集的栅格位置存储在此
+     */
     PolygonOutlineCells(const Costmap2D& costmap, const unsigned char* char_map, std::vector<MapLocation>& cells) :
         costmap_(costmap), char_map_(char_map), cells_(cells)
     {
     }
 
-    // just push the relevant cells back onto the list
-    inline void operator()(unsigned int offset)
+    /**
+     * @brief 仿函数调用操作符，将指定偏移的栅格位置添加到结果列表
+     * @param offset 栅格在一维数组中的索引
+     */
+    inline void operator()(unsigned int offset)//offset表示当前栅格在一维数组中的索引，通过indexToCells转换为二维坐标，并添加到cells_向量中
     {
       MapLocation loc;
       costmap_.indexToCells(offset, loc.x, loc.y);
@@ -459,9 +540,9 @@ protected:
     }
 
   private:
-    const Costmap2D& costmap_;
-    const unsigned char* char_map_;
-    std::vector<MapLocation>& cells_;
+    const Costmap2D& costmap_;           ///< 地图对象的常量引用
+    const unsigned char* char_map_;      ///< 地图数据指针
+    std::vector<MapLocation>& cells_;    ///< 输出向量引用，存储轮廓栅格位置，二维点
   };
 };
 }  // namespace costmap_2d
