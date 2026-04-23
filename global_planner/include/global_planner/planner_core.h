@@ -37,21 +37,23 @@
  * Author: Eitan Marder-Eppstein
  *         David V. Lu!!
  *********************************************************************/
-#define POT_HIGH 1.0e10        // unassigned cell potential
-#include <ros/ros.h>
-#include <costmap_2d/costmap_2d.h>
-#include <geometry_msgs/PoseStamped.h>
-#include <geometry_msgs/Point.h>
-#include <nav_msgs/Path.h>
-#include <vector>
-#include <nav_core/base_global_planner.h>
-#include <nav_msgs/GetPlan.h>
-#include <dynamic_reconfigure/server.h>
-#include <global_planner/potential_calculator.h>
-#include <global_planner/expander.h>
-#include <global_planner/traceback.h>
-#include <global_planner/orientation_filter.h>
-#include <global_planner/GlobalPlannerConfig.h>
+#define POT_HIGH 1.0e10        // 未分配单元的势能值(极大值,表示不可达)
+
+// ROS相关头文件
+#include <ros/ros.h>                             // ROS节点句柄
+#include <costmap_2d/costmap_2d.h>             // 代价地图
+#include <geometry_msgs/PoseStamped.h>         // 位姿消息(带时间戳)
+#include <geometry_msgs/Point.h>               // 点消息
+#include <nav_msgs/Path.h>                     // 路径消息
+#include <vector>                              // 向量容器
+#include <nav_core/base_global_planner.h>     // 全局规划器基类
+#include <nav_msgs/GetPlan.h>                 // 获取规划服务
+#include <dynamic_reconfigure/server.h>       // 动态重配置服务器
+#include <global_planner/potential_calculator.h>  // 势能计算器
+#include <global_planner/expander.h>          // 扩展器基类
+#include <global_planner/traceback.h>         // 路径回溯
+#include <global_planner/orientation_filter.h> // 方向过滤器
+#include <global_planner/GlobalPlannerConfig.h> // 动态配置参数
 
 namespace global_planner {
 
@@ -59,45 +61,87 @@ class Expander;
 class GridPath;
 
 /**
- * @class PlannerCore
- * @brief Provides a ROS wrapper for the global_planner planner which runs a fast, interpolated navigation function on a costmap.
+ * @class GlobalPlanner
+ * @brief 全局规划器ROS封装类
+ *
+ * GlobalPlanner是ROS导航栈中的全局规划器,实现了BaseGlobalPlanner接口。
+ * 它在代价地图上运行快速插值导航函数,计算从起点到终点的全局路径。
+ *
+ * 工作原理:
+ * 1. 使用Dijkstra或A*算法计算代价地图上每个单元的势能值
+ * 2. 势能值表示从该位置到目标的"代价"(越低越好)
+ * 3. 从起点开始,沿势能下降的方向构建路径
+ * 4. 支持梯度平滑,使路径更自然
+ *
+ * 核心组件:
+ * - PotentialCalculator: 计算每个单元的势能值
+ * - Expander: 扩展搜索(Dijkstra/A*)
+ * - GridPath/GradientPath: 路径回溯
+ * - OrientationFilter: 路径方向处理
  */
-
 class GlobalPlanner : public nav_core::BaseGlobalPlanner {
     public:
         /**
-         * @brief  Default constructor for the PlannerCore object
+         * @brief 默认构造函数
+         *
+         * 创建空的规划器对象,需要后续调用initialize()进行初始化
          */
         GlobalPlanner();
 
         /**
-         * @brief  Constructor for the PlannerCore object
-         * @param  name The name of this planner
-         * @param  costmap A pointer to the costmap to use
-         * @param  frame_id Frame of the costmap
+         * @brief 参数化构造函数
+         *
+         * @param name 规划器名称(用于参数命名空间)
+         * @param costmap 代价地图指针
+         * @param frame_id 代价地图的坐标系ID
          */
         GlobalPlanner(std::string name, costmap_2d::Costmap2D* costmap, std::string frame_id);
 
         /**
-         * @brief  Default deconstructor for the PlannerCore object
+         * @brief 析构函数
          */
         ~GlobalPlanner();
 
         /**
-         * @brief  Initialization function for the PlannerCore object
-         * @param  name The name of this planner
-         * @param  costmap_ros A pointer to the ROS wrapper of the costmap to use for planning
+         * @brief 初始化函数(ROS版本)
+         *
+         * 使用Costmap2DROS初始化,这是推荐的方式。
+         * 会加载参数、创建各组件(势能计算器、扩展器、路径生成器等)。
+         *
+         * @param name 规划器名称
+         * @param costmap_ros 代价地图ROS封装指针
          */
         void initialize(std::string name, costmap_2d::Costmap2DROS* costmap_ros);
 
+        /**
+         * @brief 初始化函数(直接使用Costmap2D)
+         *
+         * @param name 规划器名称
+         * @param costmap 代价地图指针
+         * @param frame_id 坐标系ID
+         */
         void initialize(std::string name, costmap_2d::Costmap2D* costmap, std::string frame_id);
 
         /**
-         * @brief Given a goal pose in the world, compute a plan
-         * @param start The start pose
-         * @param goal The goal pose
-         * @param plan The plan... filled by the planner
-         * @return True if a valid plan was found, false otherwise
+         * @brief 计算全局路径
+         *
+         * 给定起点和终点位姿,计算一条无碰撞的全局路径。
+         * 这是规划器的核心方法,由move_base调用。
+         *
+         * 工作流程:
+         * 1. 将起点和终点从世界坐标转换为栅格坐标
+         * 2. 调用expander计算势能场
+         * 3. 使用traceback从起点沿势能梯度回溯到终点
+         * 4. 应用orientation_filter添加方向信息
+         *
+         * @param start 起点位姿(世界坐标系)
+         * @param goal 终点位姿(世界坐标系)
+         * @param plan 输出参数,规划出的路径
+         * @return true表示成功规划,false表示失败
+         */
+        virtual bool makePlan(const geometry_msgs::PoseStamped& start,
+                            const geometry_msgs::PoseStamped& goal,
+                            std::vector<geometry_msgs::PoseStamped>& plan);
          */
         bool makePlan(const geometry_msgs::PoseStamped& start, const geometry_msgs::PoseStamped& goal,
                       std::vector<geometry_msgs::PoseStamped>& plan);

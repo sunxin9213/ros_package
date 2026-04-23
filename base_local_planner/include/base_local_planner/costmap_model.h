@@ -37,65 +37,86 @@
 #ifndef TRAJECTORY_ROLLOUT_COSTMAP_MODEL_
 #define TRAJECTORY_ROLLOUT_COSTMAP_MODEL_
 
-#include <base_local_planner/world_model.h>
+#include <base_local_planner/world_model.h>  // 世界模型基类
 // For obstacle data access
-#include <costmap_2d/costmap_2d.h>
+#include <costmap_2d/costmap_2d.h>       // 代价地图
 
 namespace base_local_planner {
-  /**
-   * @class CostmapModel
-   * @brief A class that implements the WorldModel interface to provide grid
-   * based collision checks for the trajectory controller using the costmap.
-   */
-  class CostmapModel : public WorldModel {
+
+/**
+ * @class CostmapModel
+ * @brief 代价地图模型 - 基于栅格的碰撞检测实现
+ *
+ * CostmapModel继承自WorldModel接口,提供基于代价地图的碰撞检测功能。
+ * 它将机器人的足迹多边形光栅化到代价地图网格上,检查是否有障碍物。
+ *
+ * 碰撞检测原理:
+ * - 将机器人足迹(凸多边形)映射到代价地图栅格
+ * - 检查足迹覆盖的所有栅格是否有障碍物
+ * - 返回碰撞代价(正值表示安全,负值表示有碰撞)
+ *
+ * 返回值说明:
+ * - 正值: 安全,数值表示距离障碍物的远近
+ * - -1: 足迹覆盖了致命障碍物(LETHAL_OBSTACLE)
+ * - -2: 足迹覆盖了未知区域(NO_INFORMATION)
+ * - -3: 足迹部分或全部在地图外
+ */
+class CostmapModel : public WorldModel {
     public:
       /**
-       * @brief  Constructor for the CostmapModel
-       * @param costmap The costmap that should be used
-       * @return
+       * @brief 构造函数
+       * @param costmap 用于碰撞检测的代价地图引用
        */
       CostmapModel(const costmap_2d::Costmap2D& costmap);
 
       /**
-       * @brief  Destructor for the world model
+       * @brief 析构函数
        */
       virtual ~CostmapModel(){}
+      
+      // 使用基类的footprintCost声明
       using WorldModel::footprintCost;
 
       /**
-       * @brief  Checks if any obstacles in the costmap lie inside a convex footprint that is rasterized into the grid
-       * @param  position The position of the robot in world coordinates
-       * @param  footprint The specification of the footprint of the robot in world coordinates
-       * @param  inscribed_radius The radius of the inscribed circle of the robot
-       * @param  circumscribed_radius The radius of the circumscribed circle of the robot
-       * @return Positive if all the points lie outside the footprint, negative otherwise:
-       *            -1 if footprint covers at least a lethal obstacle cell, or
-       *            -2 if footprint covers at least a no-information cell, or
-       *            -3 if footprint is [partially] outside of the map
+       * @brief 检查机器人足迹是否有碰撞
+       *
+       * 将机器人的凸多边形足迹光栅化到代价地图,
+       * 检查足迹覆盖的区域是否有障碍物。
+       *
+       * @param position 机器人位置(世界坐标)
+       * @param footprint 机器人足迹(凸多边形顶点列表,世界坐标)
+       * @param inscribed_radius 机器人内切圆半径
+       * @param circumscribed_radius 机器人外接圆半径
+       * @return 正值表示安全,负值表示碰撞
        */
       virtual double footprintCost(const geometry_msgs::Point& position, const std::vector<geometry_msgs::Point>& footprint,
           double inscribed_radius, double circumscribed_radius);
 
       /**
-       * @brief  Rasterizes a line in the costmap grid and checks for collisions
-       * @param x0 The x position of the first cell in grid coordinates
-       * @param y0 The y position of the first cell in grid coordinates
-       * @param x1 The x position of the second cell in grid coordinates
-       * @param y1 The y position of the second cell in grid coordinates
-       * @return A positive cost for a legal line... negative otherwise
+       * @brief 检查线段是否有碰撞
+       *
+       * 使用Bresenham算法将线段光栅化,
+       * 检查线段经过的每个栅格是否有障碍物。
+       *
+       * @param x0 起点X坐标(栅格)
+       * @param y0 起点Y坐标(栅格)
+       * @param x1 终点X坐标(栅格)
+       * @param y1 终点Y坐标(栅格)
+       * @return 正值表示安全,负值表示碰撞
        */
       double lineCost(int x0, int x1, int y0, int y1) const;
 
       /**
-       * @brief  Checks the cost of a point in the costmap
-       * @param x The x position of the point in cell coordinates
-       * @param y The y position of the point in cell coordinates
-       * @return A positive cost for a legal point... negative otherwise
+       * @brief 检查单个点的代价
+       *
+       * @param x 点X坐标(栅格)
+       * @param y 点Y坐标(栅格)
+       * @return 该点的代价值(正值安全,负值碰撞)
        */
       double pointCost(int x, int y) const;
 
     private:
-      const costmap_2d::Costmap2D& costmap_; ///< @brief Allows access of costmap obstacle information
+      const costmap_2d::Costmap2D& costmap_;  //!< 代价地图引用,用于访问障碍物信息
 
   };
 };

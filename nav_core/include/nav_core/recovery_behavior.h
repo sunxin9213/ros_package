@@ -37,31 +37,61 @@
 #ifndef NAV_CORE_RECOVERY_BEHAVIOR_H
 #define NAV_CORE_RECOVERY_BEHAVIOR_H
 
+/**
+ * @file recovery_behavior.h
+ * @brief 恢复行为基类头文件
+ *
+ * 本文件定义了恢复行为的抽象接口。
+ * 当导航过程中出现问题(如机器人卡住、规划失败等)时，
+ * 恢复行为会被触发以尝试解决问题。
+ *
+ * 典型的恢复行为包括：
+ * 1. 清除代价地图 - 清除局部或全局代价地图中的障碍物信息
+ * 2. 旋转恢复 - 原地旋转以发现新路径
+ * 3. 后退 - 向后移动以摆脱困境
+ */
+
 #include <costmap_2d/costmap_2d_ros.h>
 #include <tf2_ros/buffer.h>
 
 namespace nav_core {
   /**
    * @class RecoveryBehavior
-   * @brief Provides an interface for recovery behaviors used in navigation. All recovery behaviors written as plugins for the navigation stack must adhere to this interface.
+   * @brief 恢复行为基类接口
+   *
+   * 所有恢复行为必须实现以下接口：
+   * 1. initialize() - 初始化恢复行为
+   * 2. runBehavior() - 执行恢复行为
+   *
+   * 恢复行为触发条件(由move_base控制)：
+   * - 局部规划失败次数超过阈值
+   * - 机器人无法移动到目标
+   * - 检测到振荡(来回摆动)
    */
   class RecoveryBehavior{
     public:
       /**
-       * @brief  Initialization function for the RecoveryBehavior
-       * @param tf A pointer to a transform listener
-       * @param global_costmap A pointer to the global_costmap used by the navigation stack 
-       * @param local_costmap A pointer to the local_costmap used by the navigation stack 
+       * @brief 初始化恢复行为
+       * @param name 恢复行为名称
+       * @param tf 坐标变换缓冲区指针
+       * @param global_costmap 全局代价地图指针
+       * @param local_costmap 局部代价地图指针
        */
       virtual void initialize(std::string name, tf2_ros::Buffer* tf, costmap_2d::Costmap2DROS* global_costmap, costmap_2d::Costmap2DROS* local_costmap) = 0;
 
       /**
-       * @brief   Runs the RecoveryBehavior
+       * @brief 执行恢复行为
+       *
+       * 此函数实现具体的恢复逻辑，如：
+       * - 清除代价地图
+       * - 旋转
+       * - 后退
+       * - 重新规划路径
        */
       virtual void runBehavior() = 0;
 
       /**
-       * @brief  Virtual destructor for the interface
+       * @brief 虚析构函数
        */
       virtual ~RecoveryBehavior(){}
 

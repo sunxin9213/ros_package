@@ -40,41 +40,83 @@
 #include <costmap_2d/cost_values.h>
 #include <costmap_2d/costmap_2d.h>
 
-#include <global_planner/dijkstra.h>
-#include <global_planner/astar.h>
-#include <global_planner/grid_path.h>
-#include <global_planner/gradient_path.h>
-#include <global_planner/quadratic_calculator.h>
+#include <global_planner/dijkstra.h>         // Dijkstra算法
+#include <global_planner/astar.h>           // A*算法
+#include <global_planner/grid_path.h>       // 网格路径
+#include <global_planner/gradient_path.h>   // 梯度路径
+#include <global_planner/quadratic_calculator.h> // 二次势能计算
 
-//register this planner as a BaseGlobalPlanner plugin
+// ========================================================================
+// 插件注册: 使用pluginlib将GlobalPlanner注册为BaseGlobalPlanner插件
+// 这使得move_base可以通过动态加载的方式使用global_planner
+// ========================================================================
 PLUGINLIB_EXPORT_CLASS(global_planner::GlobalPlanner, nav_core::BaseGlobalPlanner)
 
 namespace global_planner {
 
+// ============================================================================
+// 轮廓线函数: 将代价地图的边界设置为指定值
+// ============================================================================
+/**
+ * @brief 绘制代价地图边界轮廓
+ *
+ * 将代价地图的四条边界线设置为指定值,
+ * 通常用于将地图边界标记为障碍物,防止规划路径超出地图范围。
+ *
+ * @param costarr 代价地图数组
+ * @param nx 地图X方向栅格数
+ * @param ny 地图Y方向栅格数
+ * @param value 要设置的值(如LETHAL_OBSTACLE)
+ */
 void GlobalPlanner::outlineMap(unsigned char* costarr, int nx, int ny, unsigned char value) {
     unsigned char* pc = costarr;
+    // 上边界
     for (int i = 0; i < nx; i++)
         *pc++ = value;
+    // 下边界
     pc = costarr + (ny - 1) * nx;
     for (int i = 0; i < nx; i++)
         *pc++ = value;
+    // 左边界
     pc = costarr;
     for (int i = 0; i < ny; i++, pc += nx)
         *pc = value;
+    // 右边界
     pc = costarr + nx - 1;
     for (int i = 0; i < ny; i++, pc += nx)
         *pc = value;
 }
 
+// ============================================================================
+// 默认构造函数
+// ============================================================================
+/**
+ * @brief 默认构造函数
+ *
+ * 初始化所有指针为NULL,标记为未初始化状态。
+ * 后续需要调用initialize()进行实际初始化。
+ */
 GlobalPlanner::GlobalPlanner() :
         costmap_(NULL), initialized_(false), allow_unknown_(true),
         p_calc_(NULL), planner_(NULL), path_maker_(NULL), orientation_filter_(NULL),
         potential_array_(NULL) {
 }
 
+// ============================================================================
+// 参数化构造函数
+// ============================================================================
+/**
+ * @brief 参数化构造函数
+ *
+ * 直接使用提供的代价地图进行初始化。
+ *
+ * @param name 规划器名称
+ * @param costmap 代价地图指针
+ * @param frame_id 坐标系ID
+ */
 GlobalPlanner::GlobalPlanner(std::string name, costmap_2d::Costmap2D* costmap, std::string frame_id) :
         GlobalPlanner() {
-    //initialize the planner
+    //调用初始化函数
     initialize(name, costmap, frame_id);
 }
 

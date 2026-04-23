@@ -68,85 +68,162 @@ public:
 namespace costmap_2d
 {
 
-/** @brief A ROS wrapper for a 2D Costmap. Handles subscribing to
- * topics that provide observations about obstacles in either the form
- * of PointCloud or LaserScan messages. */
+/**
+ * @class Costmap2DROS
+ * @brief 代价地图ROS封装类 - 代价地图的ROS接口
+ *
+ * 这是代价地图的ROS包装器,提供了完整的ROS接口:
+ * - 订阅传感器话题(PointCloud/LaserScan)
+ * - 处理动态重配置
+ * - 发布代价地图可视化
+ * - 管理TF变换
+ *
+ * 使用方式:
+ * 1. 创建Costmap2DROS对象,传入名称和TF缓冲
+ * 2. 调用start()开始接收传感器数据
+ * 3. 通过getCostmap()获取代价地图数据
+ * 4. 通过getRobotPose()获取机器人位置
+ *
+ * 典型工作流程:
+ * - 构造函数: 初始化LayeredCostmap,加载参数
+ * - start(): 订阅传感器话题,开始更新
+ * - updateMap(): 周期性更新各层,合并到主地图
+ * - getCostmap(): 获取合并后的代价地图
+ */
 class Costmap2DROS
 {
 public:
   /**
-   * @brief  Constructor for the wrapper
-   * @param name The name for this costmap
-   * @param tf A reference to a TransformListener
+   * @brief 构造函数
+   *
+   * 初始化代价地图ROS封装,包括:
+   * - 创建LayeredCostmap
+   * - 加载参数
+   * - 准备传感器订阅(但不立即订阅)
+   *
+   * @param name 代价地图的名称(用于参数命名空间)
+   * @param tf TF2变换缓冲引用,用于查询坐标系变换
    */
   Costmap2DROS(const std::string &name, tf2_ros::Buffer& tf);
+  
+  /**
+   * @brief 析构函数
+   */
   ~Costmap2DROS();
 
   /**
-   * @brief  Subscribes to sensor topics if necessary and starts costmap
-   * updates, can be called to restart the costmap after calls to either
-   * stop() or pause()
+   * @brief 启动代价地图
+   *
+   * 开始:
+   * - 订阅传感器话题
+   * - 启动更新定时器
+   * - 激活所有层
+   *
+   * 可以在stop()或pause()之后调用以重新启动
    */
   void start();
 
   /**
-   * @brief  Stops costmap updates and unsubscribes from sensor topics
+   * @brief 停止代价地图
+   *
+   * 停止:
+   * - 取消订阅传感器话题
+   * - 停止更新定时器
+   * - 停用所有层
    */
   void stop();
 
   /**
-   * @brief  Stops the costmap from updating, but sensor data still comes in over the wire
+   * @brief 暂停代价地图更新
+   *
+   * 暂停与stop的区别:
+   * - 传感器数据仍然会接收
+   * - 但不执行updateMap()
+   * - 节省CPU但保持数据接收
    */
   void pause();
 
   /**
-   * @brief  Resumes costmap updates
+   * @brief 恢复代价地图更新
+   *
+   * 在pause()之后调用,恢复正常的更新循环
    */
   void resume();
 
+  /**
+   * @brief 手动触发地图更新
+   *
+   * 立即调用layered_costmap_->updateMap(),
+   * 通常由定时器周期性调用
+   */
   void updateMap();
 
   /**
-   * @brief Reset each individual layer
+   * @brief 重置所有层
+   *
+   * 调用每个层的reset()方法,
+   * 清空各层数据并重新初始化
    */
   void resetLayers();
 
-  /** @brief Same as getLayeredCostmap()->isCurrent(). */
+  /**
+   * @brief 检查代价地图是否为最新
+   * @return true表示地图是最新的
+   *
+   * 等价于getLayeredCostmap()->isCurrent()
+   */
   bool isCurrent()
     {
       return layered_costmap_->isCurrent();
     }
 
   /**
-   * @brief Get the pose of the robot in the global frame of the costmap
-   * @param global_pose Will be set to the pose of the robot in the global frame of the costmap
-   * @return True if the pose was set successfully, false otherwise
+   * @brief 获取机器人在代价地图全局坐标系下的位姿
+   *
+   * 通过TF查询,获取机器人当前的位置和朝向。
+   * 使用transform_tolerance_容忍TF延迟。
+   *
+   * @param global_pose 输出参数,机器人在全局坐标系下的位姿
+   * @return true表示成功获取,false表示获取失败(如TF超时)
    */
   bool getRobotPose(geometry_msgs::PoseStamped& global_pose) const;
 
-  /** @brief Returns costmap name */
+  /**
+   * @brief 获取代价地图名称
+   * @return 代价地图的名称字符串
+   */
   std::string getName() const
     {
       return name_;
     }
 
-  /** @brief Returns the delay in transform (tf) data that is tolerable in seconds */
+  /**
+   * @brief 获取TF变换容差
+   * @return 容差时间(秒)
+   *
+   * 允许的TF数据延迟时间。
+   * 如果TF数据比这个时间新,则认为数据有效。
+   */
   double getTransformTolerance() const
     {
       return transform_tolerance_;
     }
 
-  /** @brief Return a pointer to the "master" costmap which receives updates from all the layers.
+  /**
+   * @brief 获取主代价地图指针
+   * @return 指向合并后代价地图的指针
    *
-   * Same as calling getLayeredCostmap()->getCostmap(). */
+   * 返回的是所有层合并后的主代价地图。
+   * 等价于getLayeredCostmap()->getCostmap()
+   */
   Costmap2D* getCostmap()
     {
       return layered_costmap_->getCostmap();
     }
 
   /**
-   * @brief  Returns the global frame of the costmap
-   * @return The global frame of the costmap
+   * @brief 获取全局参考坐标系
+   * @return 全局坐标系名称(如"map")
    */
   std::string getGlobalFrameID()
     {
@@ -154,44 +231,55 @@ public:
     }
 
   /**
-   * @brief  Returns the local frame of the costmap
-   * @return The local frame of the costmap
-   */
+   * @brief 获取机器人基坐标系
+   * @return 机器人基坐标系名称(如"base_link")
+     */
   std::string getBaseFrameID()
     {
       return robot_base_frame_;
     }
+    
+  /**
+   * @brief 获取分层代价地图
+   * @return 指向LayeredCostmap的指针
+   */
   LayeredCostmap* getLayeredCostmap()
     {
       return layered_costmap_;
     }
 
-  /** @brief Returns the current padded footprint as a geometry_msgs::Polygon. */
+  /**
+   * @brief 获取机器人足迹(Polygon格式)
+   * @return 足迹多边形
+   *
+   * 返回包含padding的足迹,用于可视化
+   */
   geometry_msgs::Polygon getRobotFootprintPolygon()
   {
     return costmap_2d::toPolygon(padded_footprint_);
   }
 
-  /** @brief Return the current footprint of the robot as a vector of points.
+  /**
+   * @brief 获取机器人足迹(带padding)
+   * @return 足迹顶点向量
    *
-   * This version of the footprint is padded by the footprint_padding_
-   * distance, set in the rosparam "footprint_padding".
+   * 这是经过padding处理的足迹,
+   * 用于碰撞检测和代价计算。
    *
-   * The footprint initially comes from the rosparam "footprint" but
-   * can be overwritten by dynamic reconfigure or by messages received
-   * on the "footprint" topic. */
+   * padding大小由footprint_padding参数设置
+   */
   std::vector<geometry_msgs::Point> getRobotFootprint()
   {
     return padded_footprint_;
   }
 
-  /** @brief Return the current unpadded footprint of the robot as a vector of points.
+  /**
+   * @brief 获取原始足迹(不带padding)
+   * @return 原始足迹顶点向量
    *
-   * This is the raw version of the footprint without padding.
-   *
-   * The footprint initially comes from the rosparam "footprint" but
-   * can be overwritten by dynamic reconfigure or by messages received
-   * on the "footprint" topic. */
+   * 这是从参数服务器加载的原始足迹,
+   * 未经过任何padding处理
+   */
   std::vector<geometry_msgs::Point> getUnpaddedRobotFootprint()
   {
     return unpadded_footprint_;

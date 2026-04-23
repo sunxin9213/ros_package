@@ -37,67 +37,90 @@
 #ifndef TRAJECTORY_ROLLOUT_TRAJECTORY_PLANNER_H_
 #define TRAJECTORY_ROLLOUT_TRAJECTORY_PLANNER_H_
 
-#include <vector>
-#include <cmath>
+#include <vector>                    // 向量容器
+#include <cmath>                    // 数学函数
 
 //for obstacle data access
-#include <costmap_2d/costmap_2d.h>
-#include <costmap_2d/cost_values.h>
-#include <base_local_planner/footprint_helper.h>
+#include <costmap_2d/costmap_2d.h>  // 代价地图
+#include <costmap_2d/cost_values.h> // 代价值常量
+#include <base_local_planner/footprint_helper.h> // 足迹辅助
 
-#include <base_local_planner/world_model.h>
-#include <base_local_planner/trajectory.h>
-#include <base_local_planner/Position2DInt.h>
-#include <base_local_planner/BaseLocalPlannerConfig.h>
+#include <base_local_planner/world_model.h>      // 世界模型基类
+#include <base_local_planner/trajectory.h>      // 轨迹类
+#include <base_local_planner/Position2DInt.h> // 位置结构
+#include <base_local_planner/BaseLocalPlannerConfig.h> // 动态配置
 
 //we'll take in a path as a vector of poses
-#include <geometry_msgs/PoseStamped.h>
-#include <geometry_msgs/Point.h>
+#include <geometry_msgs/PoseStamped.h> // 位姿消息
+#include <geometry_msgs/Point.h>       // 点消息
 
 //for creating a local cost grid
-#include <base_local_planner/map_cell.h>
-#include <base_local_planner/map_grid.h>
+#include <base_local_planner/map_cell.h> // 地图单元
+#include <base_local_planner/map_grid.h> // 地图网格
 
 namespace base_local_planner {
-  /**
-   * @class TrajectoryPlanner
-   * @brief Computes control velocities for a robot given a costmap, a plan, and the robot's position in the world. 
-   */
-  class TrajectoryPlanner{
+
+/**
+ * @class TrajectoryPlanner
+ * @brief 轨迹规划器 - 计算机器人控制速度的核心类
+ *
+ * TrajectoryPlanner是base_local_planner的核心类,负责:
+ * 1. 根据代价地图和全局路径,计算机器人的局部轨迹
+ * 2. 评估多条候选轨迹,选择最优的执行
+ *
+ * 核心算法(DWA - Dynamic Window Approach):
+ * 1. 速度采样: 在允许的速度空间内采样多组(v, ω)
+ * 2. 轨迹模拟: 对每组速度模拟一段时间内的运动轨迹
+ * 3. 轨迹评分: 根据多个标准对轨迹评分:
+ *    - 路径接近度: 轨迹是否靠近全局路径
+ *    - 目标接近度: 轨迹是否朝向局部目标
+ *    - 障碍距离: 轨迹是否远离障碍物
+ *    - 方向得分: 轨迹的方向是否符合预期
+ * 4. 选择最优: 选择评分最高的轨迹,提取其速度命令
+ *
+ * 参数说明:
+ * - sim_time: 仿真时间,越长计算越慢但路径越长
+ * - path_distance_bias: 路径权重,越高越贴近全局路径
+ * - goal_distance_bias: 目标权重,越高越快到达目标
+ * - occdist_scale: 障碍权重,越高越远离障碍
+ * - dwa: true使用动态窗口法,false使用加速度限制
+ */
+class TrajectoryPlanner{
     friend class TrajectoryPlannerTest; //Need this for gtest to work
     public:
       /**
-       * @brief  Constructs a trajectory controller
-       * @param world_model The WorldModel the trajectory controller uses to check for collisions 
-       * @param costmap A reference to the Costmap the controller should use
-       * @param footprint_spec A polygon representing the footprint of the robot. (Must be convex)
-       * @param inscribed_radius The radius of the inscribed circle of the robot
-       * @param circumscribed_radius The radius of the circumscribed circle of the robot
-       * @param acc_lim_x The acceleration limit of the robot in the x direction
-       * @param acc_lim_y The acceleration limit of the robot in the y direction
-       * @param acc_lim_theta The acceleration limit of the robot in the theta direction
-       * @param sim_time The number of seconds to "roll-out" each trajectory
-       * @param sim_granularity The distance between simulation points should be small enough that the robot doesn't hit things
-       * @param vx_samples The number of trajectories to sample in the x dimension
-       * @param vtheta_samples The number of trajectories to sample in the theta dimension
-       * @param path_distance_bias A scaling factor for how close the robot should stay to the path
-       * @param goal_distance_bias A scaling factor for how aggresively the robot should pursue a local goal
-       * @param occdist_scale A scaling factor for how much the robot should prefer to stay away from obstacles
-       * @param heading_lookahead How far the robot should look ahead of itself when differentiating between different rotational velocities
-       * @param oscillation_reset_dist The distance the robot must travel before it can explore rotational velocities that were unsuccessful in the past
-       * @param escape_reset_dist The distance the robot must travel before it can exit escape mode
-       * @param escape_reset_theta The distance the robot must rotate before it can exit escape mode
-       * @param holonomic_robot Set this to true if the robot being controlled can take y velocities and false otherwise
-       * @param max_vel_x The maximum x velocity the controller will explore
-       * @param min_vel_x The minimum x velocity the controller will explore
-       * @param max_vel_th The maximum rotational velocity the controller will explore
-       * @param min_vel_th The minimum rotational velocity the controller will explore
-       * @param min_in_place_vel_th The absolute value of the minimum in-place rotational velocity the controller will explore
-       * @param backup_vel The velocity to use while backing up
-       * @param dwa Set this to true to use the Dynamic Window Approach, false to use acceleration limits
-       * @param heading_scoring Set this to true to score trajectories based on the robot's heading after 1 timestep
-       * @param heading_scoring_timestep How far to look ahead in time when we score heading based trajectories
-       * @param meter_scoring adapt parameters to costmap resolution
+       * @brief 构造函数 - 创建轨迹控制器
+       *
+       * @param world_model 世界模型,用于碰撞检测
+       * @param costmap 代价地图引用
+       * @param footprint_spec 机器人足迹(凸多边形)
+       * @param inscribed_radius 机器人内切圆半径
+       * @param circumscribed_radius 机器人外接圆半径
+       * @param acc_lim_x X方向加速度限制
+       * @param acc_lim_y Y方向加速度限制
+       * @param acc_lim_theta 角加速度限制
+       * @param sim_time 轨迹仿真时间(秒)
+       * @param sim_granularity 仿真点间距(米)
+       * @param vx_samples X方向速度采样数
+       * @param vtheta_samples 角速度采样数
+       * @param path_distance_bias 路径权重(靠近全局路径)
+       * @param goal_distance_bias 目标权重(朝向局部目标)
+       * @param occdist_scale 障碍权重(远离障碍物)
+       * @param heading_lookahead 方向前瞻距离
+       * @param oscillation_reset_dist 振荡重置距离
+       * @param escape_reset_dist 脱困重置距离
+       * @param escape_reset_theta 脱困重置角度
+       * @param holonomic_robot 是否全向移动机器人
+       * @param max_vel_x 最大X速度
+       * @param min_vel_x 最小X速度
+       * @param max_vel_th 最大角速度
+       * @param min_vel_th 最小角速度
+       * @param min_in_place_vel_th 最小原地旋转角速度
+       * @param backup_vel 后退速度
+       * @param dwa 是否使用动态窗口法
+       * @param heading_scoring 是否基于方向评分
+       * @param heading_scoring_timestep 方向评分前瞻时间
+       * @param meter_scoring 是否按米计分(适应不同分辨率)
        * @param simple_attractor Set this to true to allow simple attraction to a goal point instead of intelligent cost propagation
        * @param y_vels A vector of the y velocities the controller will explore
        * @param angular_sim_granularity The distance between simulation points for angular velocity should be small enough that the robot doesn't hit things
