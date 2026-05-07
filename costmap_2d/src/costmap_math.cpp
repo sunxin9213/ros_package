@@ -60,21 +60,28 @@ double distanceToLine(double pX, double pY, double x0, double y0, double x1, dou
 
   return distance(pX, pY, xx, yy);
 }
+//判断一个点是否在多边形内，奇偶规则算法，true表示在多边形内部，false表示在多边形外部
+//算法原理
+// 从测试点向右发射一条水平射线，统计与多边形边界的交点数量：
 
+// 奇数个交点 → 点在内部
+// 偶数个交点 → 点在外部
 bool intersects(std::vector<geometry_msgs::Point>& polygon, float testx, float testy)
 {
   bool c = false;
   int i, j, nvert = polygon.size();
+  //遍历每一条边
   for (i = 0, j = nvert - 1; i < nvert; j = i++)
   {
     float yi = polygon[i].y, yj = polygon[j].y, xi = polygon[i].x, xj = polygon[j].x;
-
-    if (((yi > testy) != (yj > testy)) && (testx < (xj - xi) * (testy - yi) / (yj - yi) + xi))
-      c = !c;
+    //首先，线段两个点的y值，应该一个在上，一个在下，这样才有可能相交
+    //其次，测试点的x值应该小于与直线交点的x值（将test_y代入i点和j点的直线方程即可），这样才在射线的右侧
+    if (((yi > testy) != (yj > testy)) && (testx < (xj - xi) * (testy - yi) / (yj - yi) + xi))//判断射线是否与边的交点在射线的右侧
+      c = !c;//偶次不变，奇次取反，说明该点在几何内部
   }
   return c;
 }
-
+//判断两个多边形是否相交，true表示相交，false表示不相交
 bool intersects_helper(std::vector<geometry_msgs::Point>& polygon1, std::vector<geometry_msgs::Point>& polygon2)
 {
   for (unsigned int i = 0; i < polygon1.size(); i++)
@@ -82,8 +89,30 @@ bool intersects_helper(std::vector<geometry_msgs::Point>& polygon1, std::vector<
       return true;
   return false;
 }
-
+// 注意：此算法的局限性
+// 这个实现只能检测顶点在对方内部的情况，对于纯边相交但顶点都在外部的情况会漏检，有重合边的情况会误检
 bool intersects(std::vector<geometry_msgs::Point>& polygon1, std::vector<geometry_msgs::Point>& polygon2)
 {
-  return intersects_helper(polygon1, polygon2) || intersects_helper(polygon2, polygon1);
+  return intersects_helper(polygon1, polygon2) || intersects_helper(polygon2, polygon1);//这里一定需要正反检测
+//   情况1：polygon2 包含 polygon1（能检测到）
+// ┌─────────────┐
+// │  polygon2   │
+// │   ┌───┐     │
+// │   │ p1│     │  ← polygon1的顶点在polygon2内 ✓
+// │   └───┘     │
+// └─────────────┘
+
+// 情况2：polygon1 包含 polygon2（检测不到！）
+// ┌─────────────┐
+// │  polygon1   │
+// │   ┌───┐     │
+// │   │ p2│     │  ← polygon2的顶点在polygon1内，但polygon1顶点不在polygon2内 ✗
+// │   └───┘     │
+// └─────────────┘
+//     ┌───┐
+//     │ A │
+// ────┼───┼────
+//     │ B │
+//     └───┘
+// 情况3：polygon1 和 polygon2 纯边相交（检测不到！）
 }
