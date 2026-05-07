@@ -50,7 +50,7 @@ Costmap2DPublisher::Costmap2DPublisher(ros::NodeHandle * ros_node, Costmap2D* co
     always_send_full_costmap_(always_send_full_costmap)
 {
   costmap_pub_ = ros_node->advertise<nav_msgs::OccupancyGrid>(topic_name, 1,
-                                                    boost::bind(&Costmap2DPublisher::onNewSubscription, this, _1));
+                                                    boost::bind(&Costmap2DPublisher::onNewSubscription, this, _1));//如果有订阅者就执行一次onNewSubscription函数，发布一次完整的地图
   costmap_update_pub_ = ros_node->advertise<map_msgs::OccupancyGridUpdate>(topic_name + "_updates", 1);
 
   if (cost_translation_table_ == NULL)
@@ -133,12 +133,12 @@ void Costmap2DPublisher::publishCostmap()
       grid_.info.height != costmap_->getSizeInCellsY() ||
       saved_origin_x_ != costmap_->getOriginX() ||
       saved_origin_y_ != costmap_->getOriginY())
-  {
+  {//发布全部地图
     prepareGrid();
     costmap_pub_.publish(grid_);
   }
   else if (x0_ < xn_)
-  {
+  {//仅仅发布更新的部分，而不是整个地图，减少带宽占用和处理时间
     // Publish Just an Update
     map_msgs::OccupancyGridUpdate update;
     update.header.stamp = ros::Time::now();
@@ -155,7 +155,7 @@ void Costmap2DPublisher::publishCostmap()
       for (unsigned int x = x0_; x < xn_; x++)
       {
         unsigned char cost = costmap_->getCost(x, y);
-        update.data[i++] = cost_translation_table_[ cost ];
+        update.data[i++] = cost_translation_table_[ cost ];//是一个256维数组，将costmap中的cost（0-256）值转换为0-100之间的值
       }
     }
     costmap_update_pub_.publish(update);
