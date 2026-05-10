@@ -192,7 +192,7 @@ void Costmap2D::resetMap(unsigned int x0, unsigned int y0, unsigned int xn, unsi
  * @return true 如果复制成功，false 如果窗口边界超出源地图或为自身
  */
 bool Costmap2D::copyCostmapWindow(const Costmap2D& map, double win_origin_x, double win_origin_y, double win_size_x,
-                                  double win_size_y)
+                                  double win_size_y)//这几个参数都是源地图的数据
 {
   // 检查是否为自身复制（不允许）
   if (this == &map)
@@ -218,7 +218,7 @@ bool Costmap2D::copyCostmapWindow(const Costmap2D& map, double win_origin_x, dou
   size_x_ = upper_right_x - lower_left_x;
   size_y_ = upper_right_y - lower_left_y;
   resolution_ = map.resolution_;  // 保持与源地图相同的分辨率
-  origin_x_ = win_origin_x;
+  origin_x_ = win_origin_x;//新地图的原点设置为窗口的左下角世界坐标
   origin_y_ = win_origin_y;
 
   // 初始化新地图的内存结构
@@ -274,7 +274,7 @@ Costmap2D::Costmap2D(const Costmap2D& map) :
     costmap_(NULL)
 {
   access_ = new mutex_t();
-  *this = map;  // 使用赋值操作符进行深拷贝
+  *this = map;  // 使用赋值操作符进行深拷贝，这里调用赋值运算符重用代码逻辑
 }
 
 /**
@@ -286,7 +286,7 @@ Costmap2D::Costmap2D(const Costmap2D& map) :
 Costmap2D::Costmap2D() :
     size_x_(0), size_y_(0), resolution_(0.0), origin_x_(0.0), origin_y_(0.0), costmap_(NULL)
 {
-  access_ = new mutex_t();
+  access_ = new mutex_t();//递归互斥锁，表示一个线程可以多次获取锁，适用于地图数据可能被同一线程多次访问的情况，可以看看拷贝地图那块
 }
 
 /**
@@ -556,7 +556,7 @@ bool Costmap2D::setConvexPolygonCost(const std::vector<geometry_msgs::Point>& po
 
   // 获取多边形内部的所有栅格
   std::vector<MapLocation> polygon_cells;
-  convexFillCells(map_polygon, polygon_cells);
+  convexFillCells(map_polygon, polygon_cells);//map_polygon是边界顶点，polygon_cells是内部所有栅格
 
   // 将多边形内部的所有栅格代价值设置为指定值
   for (unsigned int i = 0; i < polygon_cells.size(); ++i)
@@ -664,7 +664,7 @@ void Costmap2D::convexFillCells(const std::vector<MapLocation>& polygon, std::ve
 
     i += 2;
     // 查找当前列的所有轮廓点，更新最小和最大Y值
-    while (i < polygon_cells.size() && polygon_cells[i].x == x)
+    while (i < polygon_cells.size() && polygon_cells[i].x == x)//还是在当前列内
     {
       if (polygon_cells[i].y < min_pt.y)
         min_pt = polygon_cells[i];
