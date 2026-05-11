@@ -37,7 +37,7 @@
 
 namespace costmap_2d
 {
-
+//求机身原点到足迹上所有点的最小距离和最大距离，输入参数为足迹footprint，输出参数为最小距离min_dist和最大距离max_dist
 void calculateMinAndMaxDistances(const std::vector<geometry_msgs::Point>& footprint, double& min_dist, double& max_dist)
 {
   min_dist = std::numeric_limits<double>::max();
@@ -102,7 +102,7 @@ std::vector<geometry_msgs::Point> toPointVector(geometry_msgs::Polygon polygon)
   }
   return pts;
 }
-
+//将一个点云坐标系下的足迹转换到另一个坐标系下，输入参数为原点坐标(x,y)，旋转角度theta，原始足迹footprint_spec，输出参数为转换后的足迹oriented_footprint
 void transformFootprint(double x, double y, double theta, const std::vector<geometry_msgs::Point>& footprint_spec,
                         std::vector<geometry_msgs::Point>& oriented_footprint)
 {
@@ -134,7 +134,7 @@ void transformFootprint(double x, double y, double theta, const std::vector<geom
     oriented_footprint.polygon.points.push_back(new_pt);
   }
 }
-
+//padding操作，在xy方向上操作
 void padFootprint(std::vector<geometry_msgs::Point>& footprint, double padding)
 {
   // pad footprint in place
@@ -145,8 +145,8 @@ void padFootprint(std::vector<geometry_msgs::Point>& footprint, double padding)
     pt.y += sign0(pt.y) * padding;
   }
 }
-
-
+//下面都是产生footprint的不同方法
+//根据给定的半径创建一个圆形足迹，输入参数为半径radius，输出参数为足迹顶点向量points
 std::vector<geometry_msgs::Point> makeFootprintFromRadius(double radius)
 {
   std::vector<geometry_msgs::Point> points;

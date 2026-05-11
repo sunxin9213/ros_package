@@ -45,6 +45,24 @@ using namespace tf2;
 
 namespace costmap_2d
 {
+
+/**
+ * @brief 观测缓冲区构造函数
+ *
+ * 初始化观测缓冲区的所有参数，并将最后更新时间设置为当前时间
+ *
+ * @param topic_name 观测数据的话题名称
+ * @param observation_keep_time 观测数据保留时间
+ * @param expected_update_rate 期望的更新频率
+ * @param min_obstacle_height 障碍物最小高度
+ * @param max_obstacle_height 障碍物最大高度
+ * @param obstacle_range 障碍物插入范围
+ * @param raytrace_range 射线追踪范围
+ * @param tf2_buffer tf2缓冲区引用
+ * @param global_frame 全局坐标系
+ * @param sensor_frame 传感器坐标系
+ * @param tf_tolerance tf变换容差
+ */
 ObservationBuffer::ObservationBuffer(string topic_name, double observation_keep_time, double expected_update_rate,
                                      double min_obstacle_height, double max_obstacle_height, double obstacle_range,
                                      double raytrace_range, tf2_ros::Buffer& tf2_buffer, string global_frame,
@@ -56,15 +74,37 @@ ObservationBuffer::ObservationBuffer(string topic_name, double observation_keep_
 {
 }
 
+/**
+ * @brief 析构函数
+ *
+ * 由于使用标准容器管理资源，无需额外清理
+ */
 ObservationBuffer::~ObservationBuffer()
 {
 }
 
+/**
+ * @brief 设置新的全局坐标系
+ *
+ * 将所有已缓存的观测数据从当前全局坐标系变换到新的全局坐标系
+ *
+ * @param new_global_frame 新的全局坐标系名称
+ * @return true 变换成功, false 变换失败
+ *
+ * 实现步骤:
+ * 1. 检查从旧全局坐标系到新坐标系的tf变换是否可用
+ * 2. 遍历所有观测数据:
+ *    - 变换观测原点到新坐标系
+ *    - 变换点云数据到新坐标系
+ * 3. 更新全局坐标系成员变量
+ */
 bool ObservationBuffer::setGlobalFrame(const std::string new_global_frame)
 {
+  // 获取当前时间作为变换时间
   ros::Time transform_time = ros::Time::now();
   std::string tf_error;
 
+  // 检查变换是否可用
   geometry_msgs::TransformStamped transformStamped;
   if (!tf2_buffer_.canTransform(new_global_frame, global_frame_, transform_time, ros::Duration(tf_tolerance_), &tf_error))
   {
@@ -73,6 +113,7 @@ bool ObservationBuffer::setGlobalFrame(const std::string new_global_frame)
     return false;
   }
 
+  // 遍历所有观测数据进行坐标变换
   list<Observation>::iterator obs_it;
   for (obs_it = observation_list_.begin(); obs_it != observation_list_.end(); ++obs_it)
   {
@@ -80,16 +121,17 @@ bool ObservationBuffer::setGlobalFrame(const std::string new_global_frame)
     {
       Observation& obs = *obs_it;
 
+      // 构建观测原点消息
       geometry_msgs::PointStamped origin;
       origin.header.frame_id = global_frame_;
       origin.header.stamp = transform_time;
       origin.point = obs.origin_;
 
-      // we need to transform the origin of the observation to the new global frame
+      // 将观测原点变换到新全局坐标系
       tf2_buffer_.transform(origin, origin, new_global_frame);
       obs.origin_ = origin.point;
 
-      // we also need to transform the cloud of the observation to the new global frame
+      // 将点云数据变换到新全局坐标系
       tf2_buffer_.transform(*(obs.cloud_), *(obs.cloud_), new_global_frame);
     }
     catch (TransformException& ex)
@@ -100,44 +142,64 @@ bool ObservationBuffer::setGlobalFrame(const std::string new_global_frame)
     }
   }
 
-  // now we need to update our global_frame member
+  // 更新全局坐标系成员变量
   global_frame_ = new_global_frame;
   return true;
 }
 
+/**
+ * @brief 将点云添加到观测缓冲区
+ *
+ * 处理接收到的点云数据:
+ * 1. 创建一个新的Observation对象
+ * 2. 获取并变换传感器原点位置
+ * 3. 将点云变换到全局坐标系
+ * 4. 根据高度阈值过滤点
+ * 5. 存储处理后的观测数据
+ *
+ * @param cloud 要缓冲的点云数据(传感器坐标系)
+ *
+ * 处理流程:
+ * - 如果未设置传感器坐标系，则从点云头部获取
+ * - 使用tf2将点云从传感器坐标系变换到全局坐标系
+ * - 过滤掉高度小于min_obstacle_height或大于max_obstacle_height的點
+ * - 设置观测的raytrace_range和obstacle_range参数
+ */
 void ObservationBuffer::bufferCloud(const sensor_msgs::PointCloud2& cloud)
 {
   geometry_msgs::PointStamped global_origin;
 
-  // create a new observation on the list to be populated
+  // 在列表前端创建一个新的观测对象
   observation_list_.push_front(Observation());
 
-  // check whether the origin frame has been set explicitly or whether we should get it from the cloud
+  // 确定原点坐标系:如果未设置则从点云头部获取
   string origin_frame = sensor_frame_ == "" ? cloud.header.frame_id : sensor_frame_;
 
   try
   {
-    // given these observations come from sensors... we'll need to store the origin pt of the sensor
+    // 获取传感器原点位置(传感器坐标系原点)
     geometry_msgs::PointStamped local_origin;
     local_origin.header.stamp = cloud.header.stamp;
     local_origin.header.frame_id = origin_frame;
     local_origin.point.x = 0;
     local_origin.point.y = 0;
     local_origin.point.z = 0;
+    
+    // 变换到全局坐标系
     tf2_buffer_.transform(local_origin, global_origin, global_frame_);
     tf2::convert(global_origin.point, observation_list_.front().origin_);
 
-    // make sure to pass on the raytrace/obstacle range of the observation buffer to the observations
+    // 将raytrace范围和障碍物范围传递给观测对象
     observation_list_.front().raytrace_range_ = raytrace_range_;
     observation_list_.front().obstacle_range_ = obstacle_range_;
 
     sensor_msgs::PointCloud2 global_frame_cloud;
 
-    // transform the point cloud
+    // 将点云变换到全局坐标系
     tf2_buffer_.transform(cloud, global_frame_cloud, global_frame_);
     global_frame_cloud.header.stamp = cloud.header.stamp;
 
-    // now we need to remove observations from the cloud that are below or above our height thresholds
+    // 根据高度阈值过滤点云
     sensor_msgs::PointCloud2& observation_cloud = *(observation_list_.front().cloud_);
     observation_cloud.height = global_frame_cloud.height;
     observation_cloud.width = global_frame_cloud.width;
@@ -147,17 +209,19 @@ void ObservationBuffer::bufferCloud(const sensor_msgs::PointCloud2& cloud)
     observation_cloud.row_step = global_frame_cloud.row_step;
     observation_cloud.is_dense = global_frame_cloud.is_dense;
 
+    // 预先分配与原始点云相同大小的空间
     unsigned int cloud_size = global_frame_cloud.height*global_frame_cloud.width;
     sensor_msgs::PointCloud2Modifier modifier(observation_cloud);
     modifier.resize(cloud_size);
     unsigned int point_count = 0;
 
-    // copy over the points that are within our height bounds
+    // 复制符合高度条件的点到观测点云中
     sensor_msgs::PointCloud2Iterator<float> iter_z(global_frame_cloud, "z");
     std::vector<unsigned char>::const_iterator iter_global = global_frame_cloud.data.begin(), iter_global_end = global_frame_cloud.data.end();
     std::vector<unsigned char>::iterator iter_obs = observation_cloud.data.begin();
     for (; iter_global != iter_global_end; ++iter_z, iter_global += global_frame_cloud.point_step)
     {
+      // 只保留高度在范围内的点
       if ((*iter_z) <= max_obstacle_height_
           && (*iter_z) >= min_obstacle_height_)
       {
@@ -167,34 +231,43 @@ void ObservationBuffer::bufferCloud(const sensor_msgs::PointCloud2& cloud)
       }
     }
 
-    // resize the cloud for the number of legal points
+    // 调整点云大小为实际保留的点数
     modifier.resize(point_count);
     observation_cloud.header.stamp = cloud.header.stamp;
     observation_cloud.header.frame_id = global_frame_cloud.header.frame_id;
   }
   catch (TransformException& ex)
   {
-    // if an exception occurs, we need to remove the empty observation from the list
+    // 如果发生异常，移除空观测
     observation_list_.pop_front();
     ROS_ERROR("TF Exception that should never happen for sensor frame: %s, cloud frame: %s, %s", sensor_frame_.c_str(),
               cloud.header.frame_id.c_str(), ex.what());
     return;
   }
 
-  // if the update was successful, we want to update the last updated time
+  // 更新最后更新时间
   last_updated_ = ros::Time::now();
 
-  // we'll also remove any stale observations from the list
+  // 清除过期观测
   purgeStaleObservations();
 }
 
-// returns a copy of the observations
+/**
+ * @brief 获取所有观测数据的副本
+ *
+ * 将当前缓冲区中的所有观测复制到传入的vector中
+ * 同时会先清除过期的观测数据
+ *
+ * @param observations 用于存储观测数据的vector引用(输出参数)
+ *
+ * @note 返回的是观测数据的副本，而不是引用
+ */
 void ObservationBuffer::getObservations(vector<Observation>& observations)
 {
-  // first... let's make sure that we don't have any stale observations
+  // 先清除过期观测
   purgeStaleObservations();
 
-  // now we'll just copy the observations for the caller
+  // 复制所有观测到调用者提供的vector中
   list<Observation>::iterator obs_it;
   for (obs_it = observation_list_.begin(); obs_it != observation_list_.end(); ++obs_it)
   {
@@ -202,23 +275,34 @@ void ObservationBuffer::getObservations(vector<Observation>& observations)
   }
 }
 
+/**
+ * @brief 清除过期的观测数据
+ *
+ * 根据观测保留时间(observation_keep_time_)判断观测是否过期:
+ * - 如果observation_keep_time_为0:只保留最新的一条观测
+ * - 否则:删除所有超过保留时间的观测及其之后的所有观测
+ *
+ * 注意:观测列表是按时间排序的(最新的在前)，所以一旦找到过期的观测，
+ * 其后的所有观测也都是过期的
+ */
 void ObservationBuffer::purgeStaleObservations()
 {
   if (!observation_list_.empty())
   {
     list<Observation>::iterator obs_it = observation_list_.begin();
-    // if we're keeping observations for no time... then we'll only keep one observation
+    
+    // 如果保留时间为0，只保留最新的一条观测
     if (observation_keep_time_ == ros::Duration(0.0))
     {
       observation_list_.erase(++obs_it, observation_list_.end());
       return;
     }
 
-    // otherwise... we'll have to loop through the observations to see which ones are stale
+    // 遍历观测列表，删除过期的观测
     for (obs_it = observation_list_.begin(); obs_it != observation_list_.end(); ++obs_it)
     {
       Observation& obs = *obs_it;
-      // check if the observation is out of date... and if it is, remove it and those that follow from the list
+      // 检查观测是否过期，如果是则删除该观测及其后的所有观测
       if ((last_updated_ - obs.cloud_->header.stamp) > observation_keep_time_)
       {
         observation_list_.erase(obs_it, observation_list_.end());
@@ -228,11 +312,21 @@ void ObservationBuffer::purgeStaleObservations()
   }
 }
 
+/**
+ * @brief 检查观测缓冲区是否按预期频率更新
+ *
+ * @return true 如果正在按预期频率更新, false 如果超过预期更新时间未更新
+ *
+ * @note 如果expected_update_rate_为0，始终返回true
+ * @note 如果未更新会打印警告日志
+ */
 bool ObservationBuffer::isCurrent() const
 {
+  // 如果未设置期望更新频率，认为始终是最新
   if (expected_update_rate_ == ros::Duration(0.0))
     return true;
 
+  // 检查自上次更新经过的时间是否超过期望更新频率
   bool current = (ros::Time::now() - last_updated_).toSec() <= expected_update_rate_.toSec();
   if (!current)
   {
@@ -243,9 +337,16 @@ bool ObservationBuffer::isCurrent() const
   return current;
 }
 
+/**
+ * @brief 重置最后更新时间戳为当前时间
+ *
+ * 通常用于手动标记缓冲区为最新状态
+ * 例如在初始化完成后或重新启动传感器后调用
+ */
 void ObservationBuffer::resetLastUpdated()
 {
   last_updated_ = ros::Time::now();
 }
+
 }  // namespace costmap_2d
 

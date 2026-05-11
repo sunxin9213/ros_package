@@ -143,7 +143,7 @@ void ObstacleLayer::onInitialize()
         global_frame_, sensor_frame, transform_tolerance));
 
     // 将缓冲区添加到列表
-    observation_buffers_.push_back(buffer);
+    observation_buffers_.push_back(buffer);//可能有多个传感器的情况
 
     // 根据配置将缓冲区添加到标记或清除列表
     if (marking)
@@ -432,7 +432,7 @@ void ObstacleLayer::updateBounds(double robot_x, double robot_y, double robot_ya
   // 执行光线追踪清除自由空间
   for (unsigned int i = 0; i < clearing_observations.size(); ++i)
   {
-    raytraceFreespace(clearing_observations[i], min_x, min_y, max_x, max_y);
+    raytraceFreespace(clearing_observations[i], min_x, min_y, max_x, max_y);//激光扫过的区域被清除为 FREE_SPACE
   }
 
   // 处理障碍物标记观测
