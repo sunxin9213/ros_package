@@ -52,54 +52,112 @@ namespace base_local_planner {
 
 /**
  * @class LocalPlannerUtil
- * @brief Helper class implementing infrastructure code many local planner implementations may need.
+ * @brief 局部规划器工具类
+ *
+ * 实现了许多局部规划器实现可能需要的基础设施代码
+ * 提供以下功能:
+ * - 全局规划管理
+ * - 代价地图访问
+ * - 坐标系转换
+ * - 参数动态配置
+ * - 局部规划获取
  */
 class LocalPlannerUtil {
 
 private:
-  // things we get from move_base
-  std::string name_;
-  std::string global_frame_;
+  std::string name_; ///< 规划器名称
+  std::string global_frame_; ///< 全局坐标系
 
-  costmap_2d::Costmap2D* costmap_;
-  tf2_ros::Buffer* tf_;
-
-
-  std::vector<geometry_msgs::PoseStamped> global_plan_;
+  costmap_2d::Costmap2D* costmap_; ///< 代价地图指针
+  tf2_ros::Buffer* tf_; ///< TF变换缓冲区指针
 
 
-  boost::mutex limits_configuration_mutex_;
-  bool setup_;
-  LocalPlannerLimits default_limits_;
-  LocalPlannerLimits limits_;
-  bool initialized_;
+  std::vector<geometry_msgs::PoseStamped> global_plan_; ///< 全局规划路径
+
+
+  boost::mutex limits_configuration_mutex_; ///< 限制配置互斥锁
+  bool setup_; ///< 是否已设置
+  LocalPlannerLimits default_limits_; ///< 默认限制参数
+  LocalPlannerLimits limits_; ///< 当前限制参数
+  bool initialized_; ///< 是否已初始化
 
 public:
 
   /**
-   * @brief  Callback to update the local planner's parameters
+   * @brief 动态参数配置回调函数
+   *
+   * 当动态参数服务器更新参数时调用此函数
+   *
+   * @param config 新的配置参数
+   * @param restore_defaults 是否恢复默认参数
    */
   void reconfigureCB(LocalPlannerLimits &config, bool restore_defaults);
 
+  /**
+   * @brief 默认构造函数
+   */
   LocalPlannerUtil() : initialized_(false) {}
 
+  /**
+   * @brief 析构函数
+   */
   ~LocalPlannerUtil() {
   }
 
+  /**
+   * @brief 初始化局部规划器工具
+   *
+   * @param tf TF变换缓冲区指针
+   * @param costmap 代价地图指针
+   * @param global_frame 全局坐标系
+   */
   void initialize(tf2_ros::Buffer* tf,
       costmap_2d::Costmap2D* costmap,
       std::string global_frame);
 
+  /**
+   * @brief 获取全局目标点
+   *
+   * @param goal_pose 输出:目标位姿
+   * @return true:成功获取; false:获取失败
+   */
   bool getGoal(geometry_msgs::PoseStamped& goal_pose);
 
+  /**
+   * @brief 设置全局规划路径
+   *
+   * @param orig_global_plan 全局规划路径
+   * @return true:成功设置; false:设置失败
+   */
   bool setPlan(const std::vector<geometry_msgs::PoseStamped>& orig_global_plan);
 
+  /**
+   * @brief 获取局部规划
+   *
+   * 将全局规划转换为局部规划(在代价地图坐标系中)
+   *
+   * @param global_pose 机器人全局位姿
+   * @param transformed_plan 输出:转换后的局部规划
+   * @return true:成功获取; false:获取失败
+   */
   bool getLocalPlan(const geometry_msgs::PoseStamped& global_pose, std::vector<geometry_msgs::PoseStamped>& transformed_plan);
 
+  /**
+   * @brief 获取代价地图指针
+   * @return 代价地图指针
+   */
   costmap_2d::Costmap2D* getCostmap();
 
+  /**
+   * @brief 获取当前限制参数
+   * @return 当前限制参数
+   */
   LocalPlannerLimits getCurrentLimits();
 
+  /**
+   * @brief 获取全局坐标系
+   * @return 全局坐标系名称
+   */
   std::string getGlobalFrame(){ return global_frame_; }
 };
 

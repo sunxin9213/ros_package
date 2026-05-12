@@ -1,8 +1,11 @@
-/*
- * latched_stop_rotate_controller.cpp
+/**
+ * @file latched_stop_rotate_controller.cpp
+ * @brief 锁定停止旋转控制器实现文件
  *
- *  Created on: Apr 16, 2012
- *      Author: tkruse
+ * 处理机器人到达目标点时的停止和旋转行为:
+ * - 检测是否到达目标位置
+ * - 检测是否到达目标位置和朝向
+ * - 处理目标锁定逻辑(xy_goal_tolerance)
  */
 
 #include <base_local_planner/latched_stop_rotate_controller.h>
@@ -21,6 +24,13 @@
 
 namespace base_local_planner {
 
+/**
+ * @brief 构造函数
+ * @param name 规划器名称，用于获取私有参数
+ *
+ * 从参数服务器获取latch_xy_goal_tolerance参数
+ * 当设为true时，一旦xy容差满足就会锁定目标
+ */
 LatchedStopRotateController::LatchedStopRotateController(const std::string& name) {
   ros::NodeHandle private_nh("~/" + name);
   private_nh.param("latch_xy_goal_tolerance", latch_xy_goal_tolerance_, false);
@@ -28,13 +38,21 @@ LatchedStopRotateController::LatchedStopRotateController(const std::string& name
   rotating_to_goal_ = false;
 }
 
+/**
+ * @brief 析构函数
+ */
 LatchedStopRotateController::~LatchedStopRotateController() {}
 
 
 /**
- * returns true if we have passed the goal position.
- * Meaning we might have overshot on the position beyond tolerance, yet still return true.
- * Also goal orientation might not yet be true
+ * @brief 检查是否到达目标位置
+ *
+ * 比较机器人当前位置与全局路径最后一个点的距离
+ * 如果启用了锁定功能(latch_xy_goal_tolerance)，一旦满足xy容差就会锁定
+ *
+ * @param planner_util 局部规划器工具指针
+ * @param global_pose 机器人当前全局位姿
+ * @return true 表示已到达目标位置附近
  */
 bool LatchedStopRotateController::isPositionReached(LocalPlannerUtil* planner_util,
     const geometry_msgs::PoseStamped& global_pose) {
@@ -60,8 +78,17 @@ bool LatchedStopRotateController::isPositionReached(LocalPlannerUtil* planner_ut
 
 
 /**
- * returns true if we have passed the goal position and have reached goal orientation.
- * Meaning we might have overshot on the position beyond tolerance, yet still return true.
+ * @brief 检查是否完全到达目标(位置+朝向)
+ *
+ * 检查:
+ * 1. 位置是否在容差范围内(或已锁定)
+ * 2. 朝向是否接近目标朝向(通过角速度判断机器人是否停止旋转)
+ * 3. 机器人是否已停止移动(线速度接近0)
+ *
+ * @param planner_util 局部规划器工具指针
+ * @param odom_helper 里程计辅助工具
+ * @param global_pose 机器人当前全局位姿
+ * @return true 表示完全到达目标
  */
 bool LatchedStopRotateController::isGoalReached(LocalPlannerUtil* planner_util,
     OdometryHelperRos& odom_helper,

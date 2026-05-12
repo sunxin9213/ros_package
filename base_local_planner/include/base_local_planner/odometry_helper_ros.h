@@ -45,46 +45,73 @@
 
 namespace base_local_planner {
 
+/**
+ * @class OdometryHelperRos
+ * @brief 里程计辅助工具类
+ *
+ * 用于获取机器人的里程计数据
+ * 订阅odometry话题并提供当前速度和位置信息
+ */
 class OdometryHelperRos {
 public:
 
-  /** @brief Constructor.
-   * @param odom_topic The topic on which to subscribe to Odometry
-   *        messages.  If the empty string is given (the default), no
-   *        subscription is done. */
+  /**
+   * @brief 构造函数
+   *
+   * @param odom_topic 里程计话题名称
+   *        如果为空字符串(默认),则不订阅任何话题
+   */
   OdometryHelperRos(std::string odom_topic = "");
+  
+  /**
+   * @brief 析构函数
+   */
   ~OdometryHelperRos() {}
 
   /**
-   * @brief  Callback for receiving odometry data
-   * @param msg An Odometry message
+   * @brief 里程计数据回调函数
+   *
+   * @param msg 里程计消息
    */
   void odomCallback(const nav_msgs::Odometry::ConstPtr& msg);
 
+  /**
+   * @brief 获取当前里程计数据
+   *
+   * @param base_odom 输出:里程计数据
+   */
   void getOdom(nav_msgs::Odometry& base_odom);
 
+  /**
+   * @brief 获取机器人当前速度
+   *
+   * @param robot_vel 输出:机器人速度(位姿形式)
+   */
   void getRobotVel(geometry_msgs::PoseStamped& robot_vel);
 
-  /** @brief Set the odometry topic.  This overrides what was set in the constructor, if anything.
+  /**
+   * @brief 设置里程计话题
    *
-   * This unsubscribes from the old topic (if any) and subscribes to the new one (if any).
+   * 覆盖构造函数中设置的话题
+   * 如果提供空字符串,则取消订阅
    *
-   * If odom_topic is the empty string, this just unsubscribes from the previous topic. */
+   * @param odom_topic 新的里程计话题名称
+   */
   void setOdomTopic(std::string odom_topic);
 
-  /** @brief Return the current odometry topic. */
+  /**
+   * @brief 获取当前里程计话题名称
+   * @return 话题名称
+   */
   std::string getOdomTopic() const { return odom_topic_; }
 
 private:
-  //odom topic
-  std::string odom_topic_;
+  std::string odom_topic_; ///< 里程计话题名称
 
-  // we listen on odometry on the odom topic
-  ros::Subscriber odom_sub_;
-  nav_msgs::Odometry base_odom_;
-  boost::mutex odom_mutex_;
-  // global tf frame id
-  std::string frame_id_; ///< The frame_id associated this data
+  ros::Subscriber odom_sub_; ///< 里程计订阅者
+  nav_msgs::Odometry base_odom_; ///< 里程计数据缓存
+  boost::mutex odom_mutex_; ///< 里程计数据互斥锁
+  std::string frame_id_; ///< 关联的TF坐标系ID
 };
 
 } /* namespace base_local_planner */

@@ -34,6 +34,16 @@
 *
 * Author: Eitan Marder-Eppstein
 *********************************************************************/
+/**
+ * @file voxel_grid_model.cpp
+ * @brief 体素栅格世界模型实现文件
+ *
+ * 基于3D体素栅格的代价计算模型:
+ * - 使用3D栅格存储障碍物信息
+ * - 通过光线投射(Raycasting)检测footprint碰撞
+ * - 适用于有深度相机或3D激光雷达数据的场景
+ */
+
 #include <base_local_planner/voxel_grid_model.h>
 #include <sensor_msgs/point_cloud2_iterator.h>
 
@@ -41,13 +51,42 @@ using namespace std;
 using namespace costmap_2d;
 
 namespace base_local_planner {
+  
+  /**
+   * @brief 构造函数
+   * @param size_x X方向尺寸
+   * @param size_y Y方向尺寸
+   * @param size_z Z方向尺寸
+   * @param xy_resolution XY平面分辨率
+   * @param z_resolution Z方向分辨率
+   * @param origin_x 原点X坐标
+   * @param origin_y 原点Y坐标
+   * @param origin_z 原点Z坐标
+   * @param max_z 最大Z高度
+   * @param obstacle_range 障碍物检测范围
+   */
   VoxelGridModel::VoxelGridModel(double size_x, double size_y, double size_z, double xy_resolution, double z_resolution,
           double origin_x, double origin_y, double origin_z, double max_z, double obstacle_range) :
     obstacle_grid_(size_x, size_y, size_z), xy_resolution_(xy_resolution), z_resolution_(z_resolution), 
     origin_x_(origin_x), origin_y_(origin_y), origin_z_(origin_z),
     max_z_(max_z), sq_obstacle_range_(obstacle_range * obstacle_range) {}
 
-  double VoxelGridModel::footprintCost(const geometry_msgs::Point& position, const std::vector<geometry_msgs::Point>& footprint, 
+  /**
+   * @brief 计算footprint代价
+   *
+   * 通过光栅化footprint的每条边来检测碰撞:
+   * 1. 将footprint每条边光栅化到2D网格
+   * 2. 对每条边进行光线投射检测
+   * 3. 检查是否与体素障碍物相交
+   * 4. 还要检测footprint内部的填充区域
+   *
+   * @param position 机器人位置
+   * @param footprint 机器人footprint顶点列表
+   * @param inscribed_radius 内切半径
+   * @param circumscribed_radius 外接半径
+   * @return 代价值，负值表示碰撞，无限大表示自由空间
+   */
+  double VoxelGridModel::footprintCost(const geometry_msgs::Point& position, const std::vector<geometry_msgs::Point>& footprint,
       double inscribed_radius, double circumscribed_radius){
     if(footprint.size() < 3)
       return -1.0;

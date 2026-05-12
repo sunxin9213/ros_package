@@ -39,32 +39,48 @@
 #include <costmap_2d/costmap_2d.h>
 
 namespace base_local_planner {
+
+    /**
+     * @class MapGridVisualizer
+     * @brief 地图网格可视化工具类
+     *
+     * 用于将地图网格的代价信息发布为点云,便于可视化调试
+     * 可以显示路径代价、目标代价、障碍物代价等信息
+     */
     class MapGridVisualizer {
         public:
             /**
-              * @brief Default constructor
+              * @brief 默认构造函数
               */
             MapGridVisualizer();
 
             /**
-              * @brief Initializes the MapGridVisualizer
-              * @param name The name to be appended to ~/ in order to get the proper namespace for parameters
-              * @param costmap The costmap instance to use to get the size of the map to generate a point cloud for
-              * @param cost_function The function to use to compute the cost values to be inserted into each point in the output PointCloud as well as whether to include a given point or not
+              * @brief 初始化可视化工具
+              *
+              * @param name 参数命名空间名称
+              * @param frame 坐标系ID
+              * @param cost_function 代价计算函数,用于计算每个点的代价
+              *        参数: (cx, cy, path_cost, goal_cost, occ_cost, total_cost)
+              *        返回: true表示包含该点,false表示不包含
               */
             void initialize(const std::string& name, std::string frame, boost::function<bool (int cx, int cy, float &path_cost, float &goal_cost, float &occ_cost, float &total_cost)> cost_function);
 
             /**
-              * @brief Build and publish a PointCloud if the publish_cost_grid_pc parameter was true. Only include points for which the cost_function at (cx,cy) returns true.
+              * @brief 发布代价点云
+              *
+              * 构建并发布点云,仅包含cost_function返回true的点
+              * 用于在RViz中可视化局部代价地图
+              *
+              * @param costmap_p 代价地图指针
               */
             void publishCostCloud(const costmap_2d::Costmap2D* costmap_p_);
 
         private:
-            std::string name_; ///< @brief The name to get parameters relative to.
-            boost::function<bool (int cx, int cy, float &path_cost, float &goal_cost, float &occ_cost, float &total_cost)> cost_function_; ///< @brief The function to be used to generate the cost components for the output PointCloud
-            ros::NodeHandle ns_nh_;
-            std::string frame_id_;
-            ros::Publisher pub_;
+            std::string name_; ///< 参数命名空间名称
+            boost::function<bool (int cx, int cy, float &path_cost, float &goal_cost, float &occ_cost, float &total_cost)> cost_function_; ///< 代价计算函数
+            ros::NodeHandle ns_nh_; ///< 节点句柄
+            std::string frame_id_; ///< 坐标系ID
+            ros::Publisher pub_; ///< 点云发布者
     };
 };
 

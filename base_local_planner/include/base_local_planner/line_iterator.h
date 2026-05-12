@@ -34,10 +34,30 @@
 namespace base_local_planner
 {
 
-/** An iterator implementing Bresenham Ray-Tracing. */
+/**
+ * @class LineIterator
+ * @brief Bresenham直线迭代器
+ *
+ * 使用Bresenham射线追踪算法实现的直线迭代器
+ * 用于在栅格地图中遍历两点之间直线经过的所有栅格单元
+ *
+ * Bresenham算法是一种高效的栅格化算法
+ * 可以快速计算从(x0,y0)到(x1,y1)直线经过的所有栅格点
+ */
 class LineIterator
 {
 public:
+  /**
+   * @brief 构造函数
+   *
+   * 初始化Bresenham直线算法所需的参数
+   * 根据起点和终点坐标计算直线方向和步长
+   *
+   * @param x0 起点x坐标(栅格)
+   * @param y0 起点y坐标(栅格)
+   * @param x1 终点x坐标(栅格)
+   * @param y1 终点y坐标(栅格)
+   */
   LineIterator( int x0, int y0, int x1, int y1 )
     : x0_( x0 )
     , y0_( y0 )
@@ -91,11 +111,21 @@ public:
     }
   }
     
+  /**
+   * @brief 检查迭代器是否有效
+   * @return true:还有未遍历的点; false:所有点已遍历完毕
+   */
   bool isValid() const
   {
     return curpixel_ <= numpixels_;
   }
 
+  /**
+   * @brief 推进到下一个栅格点
+   *
+   * 根据Bresenham算法计算下一个栅格点坐标
+   * 并将当前像素索引加1
+   */
   void advance()
   {
     num_ += numadd_;              // Increase the numerator by the top of the fraction
@@ -121,21 +151,21 @@ public:
   int getY1() const { return y1_; }
 
 private:
-  int x0_; ///< X coordinate of first end point.
-  int y0_; ///< Y coordinate of first end point.
-  int x1_; ///< X coordinate of second end point.
-  int y1_; ///< Y coordinate of second end point.
+  int x0_; ///< 起点x坐标
+  int y0_; ///< 起点y坐标
+  int x1_; ///< 终点x坐标
+  int y1_; ///< 终点y坐标
 
-  int x_; ///< X coordinate of current point.
-  int y_; ///< Y coordinate of current point.
+  int x_; ///< 当前点x坐标
+  int y_; ///< 当前点y坐标
 
-  int deltax_; ///< Difference between Xs of endpoints.
-  int deltay_; ///< Difference between Ys of endpoints.
+  int deltax_; ///< x方向差值
+  int deltay_; ///< y方向差值
 
-  int curpixel_; ///< index of current point in line loop.
+  int curpixel_; ///< 当前点在直线上的索引
 
-  int xinc1_, xinc2_, yinc1_, yinc2_;
-  int den_, num_, numadd_, numpixels_;
+  int xinc1_, xinc2_, yinc1_, yinc2_; ///< Bresenham算法增量参数
+  int den_, num_, numadd_, numpixels_; ///< Bresenham算法内部参数
 };
 
 } // end namespace base_local_planner

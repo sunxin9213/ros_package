@@ -35,6 +35,17 @@
 * Author: Eitan Marder-Eppstein
 *********************************************************************/
 
+/**
+ * @file trajectory_planner_ros.cpp
+ * @brief ROS接口轨迹规划器实现文件
+ *
+ * TrajectoryPlanner的ROS封装:
+ * - 作为nav_core插件提供局部规划服务
+ * - 处理ROS话题和服务交互
+ * - 管理动态参数配置
+ * - 发布轨迹可视化信息
+ */
+
 #include <base_local_planner/trajectory_planner_ros.h>
 
 #ifdef HAVE_SYS_TIME_H
@@ -61,6 +72,18 @@ PLUGINLIB_EXPORT_CLASS(base_local_planner::TrajectoryPlannerROS, nav_core::BaseL
 
 namespace base_local_planner {
 
+  /**
+   * @brief 动态参数配置回调函数
+   *
+   * 当使用dynamic_reconfigure修改参数时调用:
+   * 1. 如果restore_defaults为true，恢复默认配置
+   * 2. 首次配置时保存默认配置
+   * 3. 将配置传递给轨迹规划器
+   * 4. 重置目标到达标志
+   *
+   * @param config 新的配置参数
+   * @param level 配置级别(未使用)
+   */
   void TrajectoryPlannerROS::reconfigureCB(BaseLocalPlannerConfig &config, uint32_t level) {
       if (setup_ && config.restore_defaults) {
         config = default_config_;
@@ -75,6 +98,18 @@ namespace base_local_planner {
       reached_goal_ = false;
   }
 
+  /**
+   * @brief 默认构造函数
+   *
+   * 初始化所有成员变量:
+   * - world_model_: 世界模型指针(初始为空)
+   * - tc_: 轨迹规划器指针(初始为空)
+   * - costmap_ros_: 代价地图ROS指针(初始为空)
+   * - tf_: tf2缓冲区指针(初始为空)
+   * - setup_: 配置标记(初始为false)
+   * - initialized_: 初始化标记(初始为false)
+   * - odom_helper_: 里程计辅助工具(使用"odom"话题)
+   */
   TrajectoryPlannerROS::TrajectoryPlannerROS() :
       world_model_(NULL), tc_(NULL), costmap_ros_(NULL), tf_(NULL), setup_(false), initialized_(false), odom_helper_("odom") {}
 

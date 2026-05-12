@@ -35,18 +35,46 @@
  * Author: TKruse
  *********************************************************************/
 
+/**
+ * @file simple_scored_sampling_planner.cpp
+ * @brief 简单评分采样规划器实现文件
+ *
+ * 基于采样评分的轨迹规划器:
+ * - 使用多个轨迹生成器生成候选轨迹
+ * - 使用多个代价函数(批评器)评估轨迹
+ * - 返回代价最低的有效轨迹
+ */
+
 #include <base_local_planner/simple_scored_sampling_planner.h>
 
 #include <ros/console.h>
 
 namespace base_local_planner {
   
+  /**
+   * @brief 构造函数
+   * @param gen_list 轨迹生成器列表
+   * @param critics 代价函数列表(批评器)
+   * @param max_samples 最大采样数量
+   */
   SimpleScoredSamplingPlanner::SimpleScoredSamplingPlanner(std::vector<TrajectorySampleGenerator*> gen_list, std::vector<TrajectoryCostFunction*>& critics, int max_samples) {
     max_samples_ = max_samples;
     gen_list_ = gen_list;
     critics_ = critics;
   }
 
+  /**
+   * @brief 对轨迹进行评分
+   *
+   * 遍历所有代价函数(批评器)计算轨迹代价:
+   * 1. 如果代价函数返回负值(表示无效轨迹)，立即返回该代价
+   * 2. 如果已超过最佳轨迹代价，提前终止(剪枝优化)
+   * 3. 累加所有代价函数得分
+   *
+   * @param traj 待评分的轨迹
+   * @param best_traj_cost 当前最佳轨迹代价(用于剪枝)
+   * @return 轨迹总代价，负值表示无效轨迹
+   */
   double SimpleScoredSamplingPlanner::scoreTrajectory(Trajectory& traj, double best_traj_cost) {
     double traj_cost = 0;
     int gen_id = 0;

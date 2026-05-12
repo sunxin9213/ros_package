@@ -42,22 +42,53 @@
 
 namespace base_local_planner {
 
+/**
+ * @class PreferForwardCostFunction
+ * @brief 前进偏好代价函数
+ *
+ * 优先选择向前运动的轨迹,惩罚向后运动的轨迹
+ * 对于某些底盘设计,后退运动可能不灵活或不安全
+ * 此代价函数鼓励机器人向前运动
+ */
 class PreferForwardCostFunction: public base_local_planner::TrajectoryCostFunction {
 public:
-
+  /**
+   * @brief 构造函数
+   *
+   * @param penalty 惩罚因子(越高越偏好前进)
+   */
   PreferForwardCostFunction(double penalty) : penalty_(penalty) {}
+  
+  /**
+   * @brief 析构函数
+   */
   ~PreferForwardCostFunction() {}
 
+  /**
+   * @brief 对轨迹进行评分
+   *
+   * @param traj 待评分的轨迹
+   * @return 代价分数(正值表示前进,负值表示后退)
+   */
   double scoreTrajectory(Trajectory &traj);
 
+  /**
+   * @brief 准备函数
+   * @return 总是返回true
+   */
   bool prepare() {return true;};
 
+  /**
+   * @brief 设置惩罚因子
+   *
+   * @param penalty 惩罚因子
+   */
   void setPenalty(double penalty) {
     penalty_ = penalty;
   }
 
 private:
-  double penalty_;
+  double penalty_; ///< 惩罚因子(越高越偏好前进运动)
 };
 
 } /* namespace base_local_planner */

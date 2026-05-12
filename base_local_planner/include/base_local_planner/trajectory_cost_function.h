@@ -44,41 +44,75 @@ namespace base_local_planner {
 
 /**
  * @class TrajectoryCostFunction
- * @brief Provides an interface for critics of trajectories
- * During each sampling run, a batch of many trajectories will be scored using such a cost function.
- * The prepare method is called before each batch run, and then for each
- * trajectory of the sampling set, score_trajectory may be called.
+ * @brief 轨迹代价函数抽象基类
+ *
+ * 提供轨迹评分接口,用于评估候选轨迹的优劣
+ * 在每次采样过程中,会使用代价函数对一组轨迹进行评分
+ *
+ * 使用方式:
+ * 1. prepare() 在每批轨迹评分前调用,用于准备上下文
+ * 2. scoreTrajectory() 对每条轨迹进行评分
+ *
+ * 常见实现:
+ * - ObstacleCostFunction: 障碍物碰撞检测
+ * - OscillationCostFunction: 震荡检测
+ * - MapGridCostFunction: 路径接近度
+ * - PreferForwardCostFunction: 前进偏好
+ * - TwirlingCostFunction: 旋转代价
  */
 class TrajectoryCostFunction {
 public:
 
   /**
+   * @brief 准备函数
    *
-   * General updating of context values if required.
-   * Subclasses may overwrite. Return false in case there is any error.
+   * 在每批轨迹评分前调用,用于更新上下文信息
+   * 子类可以重写此函数
+   *
+   * @return false表示有错误,导致轨迹评分失败
    */
   virtual bool prepare() = 0;
 
   /**
-   * return a score for trajectory traj
+   * @brief 对轨迹进行评分
+   *
+   * @param traj 待评分的轨迹
+   * @return 轨迹代价分数(负值表示不可行)
    */
   virtual double scoreTrajectory(Trajectory &traj) = 0;
 
+  /**
+   * @brief 获取代价缩放因子
+   * @return 缩放因子
+   */
   double getScale() {
     return scale_;
   }
 
+  /**
+   * @brief 设置代价缩放因子
+   *
+   * @param scale 缩放因子,用于调整代价权重
+   */
   void setScale(double scale) {
     scale_ = scale;
   }
 
+  /**
+   * @brief 虚析构函数
+   */
   virtual ~TrajectoryCostFunction() {}
 
 protected:
+  /**
+   * @brief 构造函数
+   *
+   * @param scale 代价缩放因子(默认1.0)
+   */
   TrajectoryCostFunction(double scale = 1.0): scale_(scale) {}
 
 private:
-  double scale_;
+  double scale_; ///< 代价缩放因子
 };
 
 }

@@ -35,6 +35,16 @@
  * Author: TKruse
  *********************************************************************/
 
+/**
+ * @file simple_trajectory_generator.cpp
+ * @brief 简单轨迹生成器实现文件
+ *
+ * DWA算法的核心组件:
+ * - 基于速度和加速度限制生成速度采样空间
+ * - 生成候选轨迹用于评估
+ * - 支持时间离散化和空间离散化两种方式
+ */
+
 #include <base_local_planner/simple_trajectory_generator.h>
 
 #include <cmath>
@@ -43,6 +53,16 @@
 
 namespace base_local_planner {
 
+/**
+ * @brief 初始化轨迹生成器(带额外采样点)
+ * @param pos 机器人当前位置 [x, y, theta]
+ * @param vel 机器人当前速度 [vx, vy, vtheta]
+ * @param goal 目标点位置 [x, y, theta]
+ * @param limits 速度和加速度限制
+ * @param vsamples 速度采样数 [vx样本数, vy样本数, vtheta样本数]
+ * @param additional_samples 额外的固定采样点
+ * @param discretize_by_time 是否按时间离散化
+ */
 void SimpleTrajectoryGenerator::initialise(
     const Eigen::Vector3f& pos,
     const Eigen::Vector3f& vel,
@@ -57,6 +77,21 @@ void SimpleTrajectoryGenerator::initialise(
 }
 
 
+/**
+ * @brief 初始化轨迹生成器(基础版本)
+ *
+ * 根据当前机器人状态和限制参数:
+ * 1. 计算可行的速度空间(考虑加速度限制)
+ * 2. 限制最大速度防止overshoot
+ * 3. 生成速度采样向量
+ *
+ * @param pos 机器人当前位置 [x, y, theta]
+ * @param vel 机器人当前速度 [vx, vy, vtheta]
+ * @param goal 目标点位置 [x, y, theta]
+ * @param limits 速度和加速度限制
+ * @param vsamples 速度采样数 [vx样本数, vy样本数, vtheta样本数]
+ * @param discretize_by_time 是否按时间离散化
+ */
 void SimpleTrajectoryGenerator::initialise(
     const Eigen::Vector3f& pos,
     const Eigen::Vector3f& vel,

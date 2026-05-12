@@ -35,10 +35,26 @@
  * Author: TKruse
  *********************************************************************/
 
+/**
+ * @file map_grid_cost_function.cpp
+ * @brief 地图网格代价函数实现文件
+ *
+ * 基于目标点的路径距离计算轨迹代价
+ * 用于评估轨迹到目标点或局部目标点的可达性
+ */
+
 #include <base_local_planner/map_grid_cost_function.h>
 
 namespace base_local_planner {
 
+/**
+ * @brief 构造函数
+ * @param costmap 代价地图指针
+ * @param xshift 目标点x方向偏移量(米)，用于前瞻
+ * @param yshift 目标点y方向偏移量(米)
+ * @param is_local_goal_function 是否为局部目标函数
+ * @param aggregationType 代价聚合方式(Sum/Product/Last)
+ */
 MapGridCostFunction::MapGridCostFunction(costmap_2d::Costmap2D* costmap,
     double xshift,
     double yshift,
@@ -52,10 +68,23 @@ MapGridCostFunction::MapGridCostFunction(costmap_2d::Costmap2D* costmap,
     is_local_goal_function_(is_local_goal_function),
     stop_on_failure_(true) {}
 
+/**
+ * @brief 设置目标位姿列表
+ * @param target_poses 目标位姿向量(通常是路径终点或局部目标点)
+ */
 void MapGridCostFunction::setTargetPoses(std::vector<geometry_msgs::PoseStamped> target_poses) {
   target_poses_ = target_poses;
 }
 
+/**
+ * @brief 准备函数，在评分前调用
+ *
+ * 初始化地图网格的目标距离场
+ * 如果是局部目标函数，则设置局部目标
+ * 否则设置全局目标单元
+ *
+ * @return true 准备成功
+ */
 bool MapGridCostFunction::prepare() {
   map_.resetPathDist();
 
@@ -67,11 +96,30 @@ bool MapGridCostFunction::prepare() {
   return true;
 }
 
+/**
+ * @brief 获取指定单元的代价
+ * @param px 单元格x坐标
+ * @param py 单元格y坐标
+ * @return 该单元格到目标点的距离代价
+ */
 double MapGridCostFunction::getCellCosts(unsigned int px, unsigned int py) {
   double grid_dist = map_(px, py).target_dist;
   return grid_dist;
 }
 
+/**
+ * @brief 对轨迹进行评分
+ *
+ * 遍历轨迹上的所有采样点，计算每个点到目标点的路径距离
+ * 根据聚合方式(Sum/Product/Last)计算总代价
+ * 如果轨迹经过障碍物或不可达区域，返回负值表示无效轨迹
+ *
+ * @param traj 待评分的轨迹
+ * @return 轨迹代价，负值表示轨迹无效
+ *         -2.0: 轨迹包含不可达点
+ *         -3.0: 轨迹包含障碍物点
+ *         -4.0: 轨迹超出地图范围
+ */
 double MapGridCostFunction::scoreTrajectory(Trajectory &traj) {
   double cost = 0.0;
   if (aggregationType_ == Product) {

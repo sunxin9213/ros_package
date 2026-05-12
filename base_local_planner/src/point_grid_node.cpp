@@ -35,6 +35,15 @@
 * Author: Eitan Marder-Eppstein
 *********************************************************************/
 
+/**
+ * @file point_grid_node.cpp
+ * @brief 点栅格节点实现文件
+ *
+ * PointGrid类的辅助工具:
+ * - 提供调试用的点打印函数
+ * - PostScript图形输出功能(用于可视化)
+ */
+
 #include <base_local_planner/point_grid.h>
 #include <ros/console.h>
 #ifdef HAVE_SYS_TIME_H
@@ -48,20 +57,35 @@
 using namespace std;
 using namespace costmap_2d;
 
+/**
+ * @brief 打印3D点坐标
+ * @param pt 要打印的点
+ */
 void printPoint(const geometry_msgs::Point& pt){
   printf("(%.2f, %.2f, %.2f)", pt.x, pt.y, pt.z);
 }
 
+/**
+ * @brief 打印PostScript文件头
+ */
 void printPSHeader(){
   printf("%%!PS\n");
   printf("%%%%Creator: Eitan Marder-Eppstein (Willow Garage)\n");
   printf("%%%%EndComments\n");
 }
 
+/**
+ * @brief 打印PostScript文件尾
+ */
 void printPSFooter(){
   printf("showpage\n%%%%EOF\n");
 }
 
+/**
+ * @brief 打印多边形到PostScript
+ * @param poly 多边形顶点列表
+ * @param line_width 线宽
+ */
 void printPolygonPS(const std::vector<geometry_msgs::Point32>& poly, double line_width){
   if(poly.size() < 2)
     return;

@@ -35,91 +35,127 @@
  * Author: TKruse
  *********************************************************************/
 
+/**
+ * @file footprint_helper.cpp
+ * @brief 机器人足迹辅助工具实现文件
+ *
+ * 提供足迹相关的计算功能:
+ * - Bresenham算法: 计算两点之间的栅格单元
+ * - 填充算法: 计算足迹覆盖的内部栅格单元
+ * - 坐标变换: 将世界坐标系的足迹转换为栅格坐标
+ */
+
 #include <base_local_planner/footprint_helper.h>
 
 namespace base_local_planner {
 
+/**
+ * @brief 默认构造函数
+ */
 FootprintHelper::FootprintHelper() {
-  // TODO Auto-generated constructor stub
-
 }
 
+/**
+ * @brief 析构函数
+ */
 FootprintHelper::~FootprintHelper() {
-  // TODO Auto-generated destructor stub
 }
 
+/**
+ * @brief 使用Bresenham算法获取两点之间的栅格单元
+ *
+ * Bresenham直线算法是一种高效的栅格化算法
+ * 用于计算从(x0,y0)到(x1,y1)直线经过的所有栅格单元
+ *
+ * @param x0 起点x坐标(网格)
+ * @param x1 终点x坐标(网格)
+ * @param y0 起点y坐标(网格)
+ * @param y1 终点y坐标(网格)
+ * @param pts 输出: 经过的栅格单元列表
+ */
 void FootprintHelper::getLineCells(int x0, int x1, int y0, int y1, std::vector<base_local_planner::Position2DInt>& pts) {
-  //Bresenham Ray-Tracing
-  int deltax = abs(x1 - x0);        // The difference between the x's
-  int deltay = abs(y1 - y0);        // The difference between the y's
-  int x = x0;                       // Start x off at the first pixel
-  int y = y0;                       // Start y off at the first pixel
+  // Bresenham直线算法
+  int deltax = abs(x1 - x0);        // x方向差值
+  int deltay = abs(y1 - y0);        // y方向差值
+  int x = x0;                       // 起点x
+  int y = y0;                       // 起点y
 
   int xinc1, xinc2, yinc1, yinc2;
   int den, num, numadd, numpixels;
 
   base_local_planner::Position2DInt pt;
 
-  if (x1 >= x0)                 // The x-values are increasing
+  // 确定x方向增量
+  if (x1 >= x0)                 // x值递增
   {
     xinc1 = 1;
     xinc2 = 1;
   }
-  else                          // The x-values are decreasing
+  else                          // x值递减
   {
     xinc1 = -1;
     xinc2 = -1;
   }
 
-  if (y1 >= y0)                 // The y-values are increasing
+  // 确定y方向增量
+  if (y1 >= y0)                 // y值递增
   {
     yinc1 = 1;
     yinc2 = 1;
   }
-  else                          // The y-values are decreasing
+  else                          // y值递减
   {
     yinc1 = -1;
     yinc2 = -1;
   }
 
-  if (deltax >= deltay)         // There is at least one x-value for every y-value
+  // 选择主方向
+  if (deltax >= deltay)         // x方向为主方向
   {
-    xinc1 = 0;                  // Don't change the x when numerator >= denominator
-    yinc2 = 0;                  // Don't change the y for every iteration
+    xinc1 = 0;                  // 分子小于分母时x不变
+    yinc2 = 0;                  // 每次迭代y不变
     den = deltax;
     num = deltax / 2;
     numadd = deltay;
-    numpixels = deltax;         // There are more x-values than y-values
+    numpixels = deltax;         // x方向像素数多于y方向
   }
-  else                          // There is at least one y-value for every x-value
+  else                          // y方向为主方向
   {
-    xinc2 = 0;                  // Don't change the x for every iteration
-    yinc1 = 0;                  // Don't change the y when numerator >= denominator
+    xinc2 = 0;                  // 每次迭代x不变
+    yinc1 = 0;                  // 分子小于分母时y不变
     den = deltay;
     num = deltay / 2;
     numadd = deltax;
-    numpixels = deltay;         // There are more y-values than x-values
+    numpixels = deltay;         // y方向像素数多于x方向
   }
 
+  // 绘制直线上的所有像素点
   for (int curpixel = 0; curpixel <= numpixels; curpixel++)
   {
-    pt.x = x;      //Draw the current pixel
+    pt.x = x;
     pt.y = y;
     pts.push_back(pt);
 
-    num += numadd;              // Increase the numerator by the top of the fraction
-    if (num >= den)             // Check if numerator >= denominator
+    num += numadd;
+    if (num >= den)
     {
-      num -= den;               // Calculate the new numerator value
-      x += xinc1;               // Change the x as appropriate
-      y += yinc1;               // Change the y as appropriate
+      num -= den;
+      x += xinc1;
+      y += yinc1;
     }
-    x += xinc2;                 // Change the x as appropriate
-    y += yinc2;                 // Change the y as appropriate
+    x += xinc2;
+    y += yinc2;
   }
 }
 
 
+/**
+ * @brief 填充足迹内部区域
+ *
+ * 使用扫描线算法填充多边形内部的栅格单元
+ *
+ * @param footprint 输入/输出: 足迹轮廓点，填充后包含轮廓+内部点
+ */
 void FootprintHelper::getFillCells(std::vector<base_local_planner::Position2DInt>& footprint){
   //quick bubble sort to sort pts by x
   base_local_planner::Position2DInt swap, pt;
@@ -175,7 +211,16 @@ void FootprintHelper::getFillCells(std::vector<base_local_planner::Position2DInt
 }
 
 /**
- * get the cellsof a footprint at a given position
+ * @brief 获取指定位置处的足迹覆盖的栅格单元
+ *
+ * 将机器人的足迹(世界坐标)转换为代价地图的栅格坐标
+ * 可以选择只获取轮廓边或同时填充内部区域
+ *
+ * @param pos 机器人位置 [x, y, theta]
+ * @param footprint_spec 机器人足迹规格(世界坐标系)
+ * @param costmap 代价地图引用
+ * @param fill 是否填充内部区域
+ * @return 足迹覆盖的栅格单元列表
  */
 std::vector<base_local_planner::Position2DInt> FootprintHelper::getFootprintCells(
     Eigen::Vector3f pos,
@@ -238,6 +283,7 @@ std::vector<base_local_planner::Position2DInt> FootprintHelper::getFootprintCell
 
   getLineCells(x0, x1, y0, y1, footprint_cells);
 
+  // 如果需要填充内部区域
   if(fill) {
     getFillCells(footprint_cells);
   }

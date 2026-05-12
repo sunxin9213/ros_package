@@ -34,6 +34,14 @@
 *
 * Author: Eitan Marder-Eppstein
 *********************************************************************/
+/**
+ * @file costmap_model.cpp
+ * @brief 代价地图模型实现文件
+ *
+ * 基于代价地图的碰撞检测实现
+ * 用于评估机器人在给定位置和姿态下是否与障碍物碰撞
+ */
+
 #include <base_local_planner/line_iterator.h>
 #include <base_local_planner/costmap_model.h>
 #include <costmap_2d/cost_values.h>
@@ -42,24 +50,39 @@ using namespace std;
 using namespace costmap_2d;
 
 namespace base_local_planner {
-  CostmapModel::CostmapModel(const Costmap2D& ma) : costmap_(ma) {}
 
-  double CostmapModel::footprintCost(const geometry_msgs::Point& position, const std::vector<geometry_msgs::Point>& footprint,
-      double inscribed_radius, double circumscribed_radius){
-    // returns:
-    //  -1 if footprint covers at least a lethal obstacle cell, or
-    //  -2 if footprint covers at least a no-information cell, or
-    //  -3 if footprint is [partially] outside of the map, or
-    //  a positive value for traversable space
+/**
+ * @brief 构造函数
+ * @param ma 代价地图的引用
+ */
+CostmapModel::CostmapModel(const Costmap2D& ma) : costmap_(ma) {}
 
-    //used to put things into grid coordinates
+/**
+ * @brief 计算机器人足迹的代价
+ *
+ * 检查机器人在给定位置和姿态下，其足迹是否与障碍物冲突
+ *
+ * @param position 机器人在世界坐标系中的位置
+ * @param footprint 机器人的足迹轮廓点序列
+ * @param inscribed_radius 机器人内切圆半径
+ * @param circumscribed_radius 机器人外接圆半径
+ * @return 返回值说明:
+ *   - -1.0: 足迹覆盖了至少一个 lethal obstacle (致命障碍物) 单元格
+ *   - -2.0: 足迹覆盖了至少一个 no-information (无信息) 单元格
+ *   - -3.0: 足迹部分或完全在地图外
+ *   - 正值: 可通行空间的代价值 (0-255)
+ */
+double CostmapModel::footprintCost(const geometry_msgs::Point& position, const std::vector<geometry_msgs::Point>& footprint,
+    double inscribed_radius, double circumscribed_radius){
+    
+    // 用于存储网格坐标
     unsigned int cell_x, cell_y;
 
-    //get the cell coord of the center point of the robot
+    // 获取机器人中心点在代价地图中的网格坐标
     if(!costmap_.worldToMap(position.x, position.y, cell_x, cell_y))
-      return -3.0;
+      return -3.0;  // 位置在地图外
 
-    //if number of points in the footprint is less than 3, we'll just assume a circular robot
+    // 如果足迹点少于3个，假设机器人为圆形
     if(footprint.size() < 3){
       unsigned char cost = costmap_.getCost(cell_x, cell_y);
       if(cost == NO_INFORMATION)
@@ -69,61 +92,78 @@ namespace base_local_planner {
       return cost;
     }
 
-    //now we really have to lay down the footprint in the costmap grid
+    // 将足迹栅格化到代价地图网格中
     unsigned int x0, x1, y0, y1;
-    double line_cost = 0.0;
-    double footprint_cost = 0.0;
+    double line_cost = 0.0;      // 单条边的代价
+    double footprint_cost = 0.0; // 整个足迹的代价
 
-    //we need to rasterize each line in the footprint
+    // 遍历足迹的每条边
     for(unsigned int i = 0; i < footprint.size() - 1; ++i){
-      //get the cell coord of the first point
+      // 获取第一个点的网格坐标
       if(!costmap_.worldToMap(footprint[i].x, footprint[i].y, x0, y0))
         return -3.0;
 
-      //get the cell coord of the second point
+      // 获取第二个点的网格坐标
       if(!costmap_.worldToMap(footprint[i + 1].x, footprint[i + 1].y, x1, y1))
         return -3.0;
 
+      // 计算这条边的代价
       line_cost = lineCost(x0, x1, y0, y1);
+      // 取所有边中的最大代价
       footprint_cost = std::max(line_cost, footprint_cost);
 
-      //if there is an obstacle that hits the line... we know that we can return false right away
+      // 如果这条边碰到障碍物，直接返回（可以立即判定不可通行）
       if(line_cost < 0)
         return line_cost;
     }
 
-    //we also need to connect the first point in the footprint to the last point
-    //get the cell coord of the last point
+    // 还需要连接足迹的第一个点和最后一个点（封闭多边形）
+    // 获取最后一个点的网格坐标
     if(!costmap_.worldToMap(footprint.back().x, footprint.back().y, x0, y0))
       return -3.0;
 
-    //get the cell coord of the first point
+    // 获取第一个点的网格坐标
     if(!costmap_.worldToMap(footprint.front().x, footprint.front().y, x1, y1))
       return -3.0;
 
+    // 计算最后一条边的代价
     line_cost = lineCost(x0, x1, y0, y1);
     footprint_cost = std::max(line_cost, footprint_cost);
 
     if(line_cost < 0)
       return line_cost;
 
-    //if all line costs are legal... then we can return that the footprint is legal
+    // 如果所有边的代价都合法，返回足迹的代价值
     return footprint_cost;
-
   }
 
-  //calculate the cost of a ray-traced line
-  double CostmapModel::lineCost(int x0, int x1, int y0, int y1) const {
+/**
+ * @brief 计算射线追踪直线的代价值
+ *
+ * 从点(x0,y0)到点(x1,y1)画一条直线，
+ * 检查直线上的所有点，返回其中最大的代价值
+ *
+ * @param x0 起点x坐标(网格)
+ * @param x1 终点x坐标(网格)
+ * @param y0 起点y坐标(网格)
+ * @param y1 终点y坐标(网格)
+ * @return 直线上所有点的最大代价值，负值表示不可通行
+ */
+double CostmapModel::lineCost(int x0, int x1, int y0, int y1) const {
     double line_cost = 0.0;
     double point_cost = -1.0;
 
+    // 使用线段迭代器遍历直线上的所有点
     for( LineIterator line( x0, y0, x1, y1 ); line.isValid(); line.advance() )
     {
-      point_cost = pointCost( line.getX(), line.getY() ); //Score the current point
+      // 获取当前点的代价值
+      point_cost = pointCost( line.getX(), line.getY() );
 
+      // 如果当前点不可通行，直接返回
       if(point_cost < 0)
         return point_cost;
 
+      // 记录直线上的最大代价值
       if(line_cost < point_cost)
         line_cost = point_cost;
     }
@@ -131,9 +171,22 @@ namespace base_local_planner {
     return line_cost;
   }
 
-  double CostmapModel::pointCost(int x, int y) const {
+/**
+ * @brief 计算单个点的代价值
+ *
+ * 查询代价地图中指定网格单元的代价值
+ *
+ * @param x 网格x坐标
+ * @param y 网格y坐标
+ * @return 返回值:
+ *   - -2: 该单元格为 NO_INFORMATION (无信息/未知区域)
+ *   - -1: 该单元格为 LETHAL_OBSTACLE (致命障碍物)
+ *   - 0-255: 该单元格的代价值
+ */
+double CostmapModel::pointCost(int x, int y) const {
     unsigned char cost = costmap_.getCost(x, y);
-    //if the cell is in an obstacle the path is invalid
+    
+    // 如果单元格是障碍物，路径无效
     if(cost == NO_INFORMATION)
       return -2;
     if(cost == LETHAL_OBSTACLE)

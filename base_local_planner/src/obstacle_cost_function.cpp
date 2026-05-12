@@ -35,6 +35,13 @@
  * Author: TKruse
  *********************************************************************/
 
+/**
+ * @file obstacle_cost_function.cpp
+ * @brief 障碍物代价函数实现文件
+ *
+ * 使用代价地图检测轨迹是否与障碍物碰撞
+ */
+
 #include <base_local_planner/obstacle_cost_function.h>
 #include <cmath>
 #include <Eigen/Core>
@@ -42,13 +49,21 @@
 
 namespace base_local_planner {
 
-ObstacleCostFunction::ObstacleCostFunction(costmap_2d::Costmap2D* costmap) 
+/**
+ * @brief 构造函数
+ *
+ * @param costmap 代价地图指针
+ */
+ObstacleCostFunction::ObstacleCostFunction(costmap_2d::Costmap2D* costmap)
     : costmap_(costmap), sum_scores_(false) {
   if (costmap != NULL) {
     world_model_ = new base_local_planner::CostmapModel(*costmap_);
   }
 }
 
+/**
+ * @brief 析构函数
+ */
 ObstacleCostFunction::~ObstacleCostFunction() {
   if (world_model_ != NULL) {
     delete world_model_;
@@ -56,6 +71,13 @@ ObstacleCostFunction::~ObstacleCostFunction() {
 }
 
 
+/**
+ * @brief 设置参数
+ *
+ * @param max_trans_vel 最大平移速度
+ * @param max_scaling_factor 最大足迹缩放因子
+ * @param scaling_speed 缩放速度阈值
+ */
 void ObstacleCostFunction::setParams(double max_trans_vel, double max_scaling_factor, double scaling_speed) {
   // TODO: move this to prepare if possible
   max_trans_vel_ = max_trans_vel;
@@ -63,10 +85,19 @@ void ObstacleCostFunction::setParams(double max_trans_vel, double max_scaling_fa
   scaling_speed_ = scaling_speed;
 }
 
+/**
+ * @brief 设置机器人足迹
+ *
+ * @param footprint_spec 足迹规格
+ */
 void ObstacleCostFunction::setFootprint(std::vector<geometry_msgs::Point> footprint_spec) {
   footprint_spec_ = footprint_spec;
 }
 
+/**
+ * @brief 准备函数
+ * @return true:成功
+ */
 bool ObstacleCostFunction::prepare() {
   return true;
 }

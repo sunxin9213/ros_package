@@ -34,6 +34,17 @@
 *
 * Author: Eitan Marder-Eppstein
 *********************************************************************/
+/**
+ * @file goal_functions.h
+ * @brief 目标函数工具头文件
+ *
+ * 提供局部规划器常用的目标相关工具函数:
+ * - 计算到目标的距离和角度差
+ * - 全局路径变换和裁剪
+ * - 目标到达检测
+ * - 路径发布和可视化
+ */
+
 #ifndef BASE_LOCAL_PLANNER_GOAL_FUNCTIONS_H_
 #define BASE_LOCAL_PLANNER_GOAL_FUNCTIONS_H_
 
@@ -54,48 +65,65 @@
 namespace base_local_planner {
 
   /**
-   * @brief  return squared distance to check if the goal position has been achieved
-   * @param  global_pose The pose of the robot in the global frame
-   * @param  goal_x The desired x value for the goal
-   * @param  goal_y The desired y value for the goal
-   * @return distance to goal
+   * @brief 计算到目标位置的欧几里得距离
+   *
+   * 用于判断机器人是否到达目标位置
+   * 计算机器人当前位置(global_pose)到目标点(goal_x, goal_y)的直线距离
+   *
+   * @param global_pose 机器人在全局坐标系中的位姿
+   * @param goal_x 目标点的x坐标
+   * @param goal_y 目标点的y坐标
+   * @return 机器人到目标的距离(米)
    */
   double getGoalPositionDistance(const geometry_msgs::PoseStamped& global_pose, double goal_x, double goal_y);
 
   /**
-   * @brief  return angle difference to goal to check if the goal orientation has been achieved
-   * @param  global_pose The pose of the robot in the global frame
-   * @param  goal_x The desired x value for the goal
-   * @param  goal_y The desired y value for the goal
-   * @return angular difference
+   * @brief 计算到目标朝向的角度差
+   *
+   * 用于判断机器人是否完成目标朝向的调整
+   * 计算机器人当前朝向与目标朝向之间的最小角度差
+   *
+   * @param global_pose 机器人在全局坐标系中的位姿
+   * @param goal_th 目标朝向角度(弧度)
+   * @return 角度差(弧度，范围为[-π, π])
    */
   double getGoalOrientationAngleDifference(const geometry_msgs::PoseStamped& global_pose, double goal_th);
 
   /**
-   * @brief  Publish a plan for visualization purposes
-   * @param  path The plan to publish
-   * @param  pub The published to use
-   * @param  r,g,b,a The color and alpha value to use when publishing
+   * @brief 发布路径用于可视化
+   *
+   * 将规划路径发布到RViz进行可视化显示
+   *
+   * @param path 要发布的路径点序列
+   * @param pub ROS发布者
    */
   void publishPlan(const std::vector<geometry_msgs::PoseStamped>& path, const ros::Publisher& pub);
 
   /**
-   * @brief  Trim off parts of the global plan that are far enough behind the robot
-   * @param global_pose The pose of the robot in the global frame
-   * @param plan The plan to be pruned
-   * @param global_plan The plan to be pruned in the frame of the planner
+   * @brief 裁剪全局路径
+   *
+   * 移除已经走过的路径部分，减少计算量
+   * 从全局路径中移除距离机器人当前位置过远的路径点
+   *
+   * @param global_pose 机器人在全局坐标系中的当前位姿
+   * @param plan 要裁剪的路径(输入输出)
+   * @param global_plan 规划器坐标系中的路径(输入输出)
    */
   void prunePlan(const geometry_msgs::PoseStamped& global_pose, std::vector<geometry_msgs::PoseStamped>& plan, std::vector<geometry_msgs::PoseStamped>& global_plan);
 
   /**
-   * @brief  Transforms the global plan of the robot from the planner frame to the frame of the costmap,
-   * selects only the (first) part of the plan that is within the costmap area.
-   * @param tf A reference to a transform listener
-   * @param global_plan The plan to be transformed
-   * @param robot_pose The pose of the robot in the global frame (same as costmap)
-   * @param costmap A reference to the costmap being used so the window size for transforming can be computed
-   * @param global_frame The frame to transform the plan to
-   * @param transformed_plan Populated with the transformed plan
+   * @brief 变换全局路径到代价地图坐标系
+   *
+   * 将全局路径从规划器框架变换到代价地图框架
+   * 只保留在代价地图范围内的路径部分
+   *
+   * @param tf tf2缓冲区引用
+   * @param global_plan 要变换的全局路径
+   * @param global_robot_pose 机器人在全局坐标系中的位姿
+   * @param costmap 代价地图引用(用于计算变换窗口大小)
+   * @param global_frame 目标坐标系名称
+   * @param transformed_plan 输出: 变换后的路径
+   * @return true 变换成功, false 变换失败
    */
   bool transformGlobalPlan(const tf2_ros::Buffer& tf,
       const std::vector<geometry_msgs::PoseStamped>& global_plan,
@@ -105,12 +133,15 @@ namespace base_local_planner {
       std::vector<geometry_msgs::PoseStamped>& transformed_plan);
 
   /**
-   * @brief  Returns last pose in plan
-   * @param tf A reference to a transform listener
-   * @param global_plan The plan being followed
-   * @param global_frame The global frame of the local planner
-   * @param goal_pose the pose to copy into
-   * @return True if achieved, false otherwise
+   * @brief 获取路径的最后一个位姿作为目标
+   *
+   * 从全局路径中提取目标点(路径的最后一个点)
+   *
+   * @param tf tf2缓冲区引用
+   * @param global_plan 全局路径
+   * @param global_frame 全局坐标系名称
+   * @param goal_pose 输出: 目标位姿
+   * @return true 获取成功, false 失败
    */
   bool getGoalPose(const tf2_ros::Buffer& tf,
       const std::vector<geometry_msgs::PoseStamped>& global_plan,
@@ -118,17 +149,24 @@ namespace base_local_planner {
       geometry_msgs::PoseStamped &goal_pose);
 
   /**
-   * @brief  Check if the goal pose has been achieved
-   * @param tf A reference to a transform listener
-   * @param global_plan The plan being followed
-   * @param costmap_ros A reference to the costmap object being used by the planner
-   * @param global_frame The global frame of the local planner
-   * @param base_odom The current odometry information for the robot
-   * @param rot_stopped_vel The rotational velocity below which the robot is considered stopped
-   * @param trans_stopped_vel The translational velocity below which the robot is considered stopped
-   * @param xy_goal_tolerance The translational tolerance on reaching the goal
-   * @param yaw_goal_tolerance The rotational tolerance on reaching the goal
-   * @return True if achieved, false otherwise
+   * @brief 检查是否到达目标
+   *
+   * 综合判断机器人是否到达目标:
+   * 1. 位置是否在xy_goal_tolerance范围内
+   * 2. 朝向是否在yaw_goal_tolerance范围内
+   * 3. 机器人是否已停止移动
+   *
+   * @param tf tf2缓冲区引用
+   * @param global_plan 全局路径
+   * @param costmap 代价地图
+   * @param global_frame 全局坐标系名称
+   * @param global_pose 机器人当前全局位姿
+   * @param base_odom 里程计数据
+   * @param rot_stopped_vel 角速度停止阈值
+   * @param trans_stopped_vel 线速度停止阈值
+   * @param xy_goal_tolerance 位置容差
+   * @param yaw_goal_tolerance 角度容差
+   * @return true 已到达目标, false 未到达
    */
   bool isGoalReached(const tf2_ros::Buffer& tf,
       const std::vector<geometry_msgs::PoseStamped>& global_plan,
@@ -140,13 +178,17 @@ namespace base_local_planner {
       double xy_goal_tolerance, double yaw_goal_tolerance);
 
   /**
-   * @brief  Check whether the robot is stopped or not
-   * @param base_odom The current odometry information for the robot
-   * @param rot_stopped_velocity The rotational velocity below which the robot is considered stopped
-   * @param trans_stopped_velocity The translational velocity below which the robot is considered stopped
-   * @return True if the robot is stopped, false otherwise
+   * @brief 检查机器人是否停止
+   *
+   * 根据里程计数据判断机器人是否已停止移动
+   * 用于判断机器人是否到达目标后的稳定状态
+   *
+   * @param base_odom 里程计数据
+   * @param rot_stopped_velocity 角速度停止阈值
+   * @param trans_stopped_velocity 线速度停止阈值
+   * @return true 机器人已停止, false 机器人仍在移动
    */
-  bool stopped(const nav_msgs::Odometry& base_odom, 
+  bool stopped(const nav_msgs::Odometry& base_odom,
       const double& rot_stopped_velocity,
       const double& trans_stopped_velocity);
 };

@@ -47,18 +47,40 @@
 
 namespace base_local_planner {
 
+/**
+ * @class FootprintHelper
+ * @brief 机器人足迹辅助工具类
+ *
+ * 提供足迹相关的计算功能:
+ * - 获取足迹覆盖的栅格单元
+ * - 使用Bresenham算法计算直线经过的栅格
+ * - 填充多边形内部区域
+ *
+ * 主要用于局部路径规划器中的碰撞检测
+ */
 class FootprintHelper {
 public:
+  /**
+   * @brief 默认构造函数
+   */
   FootprintHelper();
+  
+  /**
+   * @brief 析构函数
+   */
   virtual ~FootprintHelper();
 
   /**
-   * @brief  Used to get the cells that make up the footprint of the robot
-   * @param x_i The x position of the robot
-   * @param y_i The y position of the robot
-   * @param theta_i The orientation of the robot
-   * @param  fill If true: returns all cells in the footprint of the robot. If false: returns only the cells that make up the outline of the footprint.
-   * @return The cells that make up either the outline or entire footprint of the robot depending on fill
+   * @brief 获取机器人足迹覆盖的栅格单元
+   *
+   * 将机器人的足迹(凸多边形)转换为代价地图的栅格坐标
+   * 可以选择只获取轮廓边或同时填充内部区域
+   *
+   * @param pos 机器人位置 [x, y, theta]
+   * @param footprint_spec 机器人足迹规格(世界坐标系,未旋转的基准坐标)
+   * @param costmap 代价地图引用
+   * @param fill true:返回足迹内部所有栅格; false:只返回轮廓边上的栅格
+   * @return 足迹覆盖的栅格单元列表
    */
   std::vector<base_local_planner::Position2DInt> getFootprintCells(
       Eigen::Vector3f pos,
@@ -67,18 +89,26 @@ public:
       bool fill);
 
   /**
-   * @brief  Use Bresenham's algorithm to trace a line between two points in a grid
-   * @param  x0 The x coordinate of the first point
-   * @param  x1 The x coordinate of the second point
-   * @param  y0 The y coordinate of the first point
-   * @param  y1 The y coordinate of the second point
-   * @param  pts Will be filled with the cells that lie on the line in the grid
+   * @brief 使用Bresenham算法获取两点之间的栅格单元
+   *
+   * Bresenham直线算法是一种高效的栅格化算法
+   * 用于计算从(x0,y0)到(x1,y1)直线经过的所有栅格单元
+   *
+   * @param x0 起点x坐标(栅格)
+   * @param x1 终点x坐标(栅格)
+   * @param y0 起点y坐标(栅格)
+   * @param y1 终点y坐标(栅格)
+   * @param pts 输出: 直线经过的栅格单元列表
    */
   void getLineCells(int x0, int x1, int y0, int y1, std::vector<base_local_planner::Position2DInt>& pts);
 
   /**
-   * @brief Fill the outline of a polygon, in this case the robot footprint, in a grid
-   * @param footprint The list of cells making up the footprint in the grid, will be modified to include all cells inside the footprint
+   * @brief 填充足迹内部区域
+   *
+   * 使用扫描线算法填充多边形内部的栅格单元
+   * 将轮廓边上的栅格单元列表扩展为包含所有内部单元
+   *
+   * @param footprint 输入/输出: 轮廓点列表,填充后包含轮廓+内部点
    */
   void getFillCells(std::vector<base_local_planner::Position2DInt>& footprint);
 };

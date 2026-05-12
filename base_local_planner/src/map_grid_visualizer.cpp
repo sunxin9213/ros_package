@@ -31,6 +31,14 @@
  *  ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  *  POSSIBILITY OF SUCH DAMAGE.
  *********************************************************************/
+/**
+ * @file map_grid_visualizer.cpp
+ * @brief 地图网格可视化实现文件
+ *
+ * 将代价地图的代价信息发布为点云消息
+ * 用于在RViz中可视化路径代价、目标代价、障碍物代价
+ */
+
 #include <base_local_planner/map_grid_visualizer.h>
 #include <base_local_planner/map_cell.h>
 #include <vector>
@@ -39,9 +47,21 @@
 #include <sensor_msgs/point_cloud2_iterator.h>
 
 namespace base_local_planner {
+  
+  /**
+   * @brief 默认构造函数
+   */
   MapGridVisualizer::MapGridVisualizer() {}
 
 
+  /**
+   * @brief 初始化可视化器
+   * @param name 命名空间名称
+   * @param frame_id 坐标框架ID
+   * @param cost_function 代价计算回调函数
+   *
+   * 创建代价点云发布者
+   */
   void MapGridVisualizer::initialize(const std::string& name, std::string frame_id, boost::function<bool (int cx, int cy, float &path_cost, float &goal_cost, float &occ_cost, float &total_cost)> cost_function) {
     name_ = name;
     frame_id_ = frame_id;
@@ -51,6 +71,13 @@ namespace base_local_planner {
     pub_ = ns_nh_.advertise<sensor_msgs::PointCloud2>("cost_cloud", 1);
   }
 
+  /**
+   * @brief 发布代价点云
+   * @param costmap_p_ 代价地图指针
+   *
+   * 遍历代价地图每个单元格，计算代价并发布为PointCloud2消息
+   * 包含: x, y, z, path_cost, goal_cost, occ_cost, total_cost
+   */
   void MapGridVisualizer::publishCostCloud(const costmap_2d::Costmap2D* costmap_p_) {
     sensor_msgs::PointCloud2 cost_cloud;
     cost_cloud.header.frame_id = frame_id_;

@@ -35,6 +35,17 @@
 * Author: Eitan Marder-Eppstein
 *********************************************************************/
 
+/**
+ * @file trajectory_planner.cpp
+ * @brief 轨迹规划器实现文件
+ *
+ * DWA算法的核心实现:
+ * - 轨迹生成与评分
+ * - 速度和加速度限制
+ * - 仿真时间参数管理
+ * - 代价地图交互
+ */
+
 #include <base_local_planner/trajectory_planner.h>
 #include <costmap_2d/footprint.h>
 #include <string>
@@ -58,6 +69,14 @@ using namespace costmap_2d;
 
 namespace base_local_planner{
 
+  /**
+   * @brief 动态参数配置回调
+   *
+   * 当使用dynamic_reconfigure修改参数时调用此函数
+   * 线程安全地更新所有配置参数
+   *
+   * @param cfg 新的配置参数
+   */
   void TrajectoryPlanner::reconfigure(BaseLocalPlannerConfig &cfg)
   {
       BaseLocalPlannerConfig config(cfg);

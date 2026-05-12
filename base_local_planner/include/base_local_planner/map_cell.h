@@ -37,30 +37,46 @@
 #include <base_local_planner/trajectory_inc.h>
 
 namespace base_local_planner {
+
   /**
    * @class MapCell
-   * @brief Stores path distance and goal distance information used for scoring trajectories
+   * @brief 地图单元格类
+   *
+   * 表示代价地图/局部代价地图中的一个单元格
+   * 存储用于轨迹评分的路径距离和目标距离信息
+   *
+   * 成员变量说明:
+   * - cx, cy: 单元格在网格地图中的坐标
+   * - target_dist: 到规划路径的距离
+   * - target_mark: 标记是否为目标点(用于计算路径/目标距离)
+   * - within_robot: 标记是否在机器人足迹范围内
    */
   class MapCell{
     public:
       /**
-       * @brief  Default constructor
+       * @brief 默认构造函数
+       *
+       * 初始化:
+       * - cx, cy = 0 (网格坐标)
+       * - target_dist = DBL_MAX (到目标的距离,初始为最大值表示未计算)
+       * - target_mark = false (未标记为目标点)
+       * - within_robot = false (不在机器人足迹内)
        */
       MapCell();
 
       /**
-       * @brief  Copy constructor
-       * @param mc The MapCell to be copied
+       * @brief 拷贝构造函数
+       * @param mc 要拷贝的MapCell
        */
       MapCell(const MapCell& mc);
 
-      unsigned int cx, cy; ///< @brief Cell index in the grid map
+      unsigned int cx, cy; ///< @brief 单元格在网格地图中的坐标
 
-      double target_dist; ///< @brief Distance to planner's path
+      double target_dist; ///< @brief 到规划路径的距离
 
-      bool target_mark; ///< @brief Marks for computing path/goal distances
+      bool target_mark; ///< @brief 标记(用于计算路径/目标距离)
 
-      bool within_robot; ///< @brief Mark for cells within the robot footprint
+      bool within_robot; ///< @brief 标记是否在机器人足迹范围内
   };
 };
 

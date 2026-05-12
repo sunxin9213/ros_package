@@ -35,6 +35,16 @@
 * Author: Eitan Marder-Eppstein
 *********************************************************************/
 
+/**
+ * @file point_grid.cpp
+ * @brief 点栅格世界模型实现文件
+ *
+ * 基于3D点云的代价计算模型:
+ * - 使用2.5D方法计算footprint代价
+ * - 通过搜索机器人周围区域内的3D点来判断碰撞
+ * - 适用于有3D传感器数据的场景
+ */
+
 #include <base_local_planner/point_grid.h>
 #include <ros/console.h>
 #ifdef HAVE_SYS_TIME_H
@@ -50,6 +60,16 @@ using namespace costmap_2d;
 
 namespace base_local_planner {
 
+/**
+ * @brief 构造函数
+ * @param size_x 地图x方向尺寸(米)
+ * @param size_y 地图y方向尺寸(米)
+ * @param resolution 栅格分辨率
+ * @param origin 地图原点坐标
+ * @param max_z 最大Z轴高度(用于过滤高处的点)
+ * @param obstacle_range 障碍物检测范围
+ * @param min_seperation 最小点间距(用于稀疏化)
+ */
 PointGrid::PointGrid(double size_x, double size_y, double resolution, geometry_msgs::Point origin, double max_z, double obstacle_range, double min_seperation) :
   resolution_(resolution), origin_(origin), max_z_(max_z), sq_obstacle_range_(obstacle_range * obstacle_range), sq_min_separation_(min_seperation * min_seperation)
   {
@@ -58,6 +78,20 @@ PointGrid::PointGrid(double size_x, double size_y, double resolution, geometry_m
     cells_.resize(width_ * height_);
   }
 
+  /**
+   * @brief 计算footprint代价
+   *
+   * 使用2.5D方法检测footprint与3D点的碰撞:
+   * 1. 获取机器人外接正方形区域内的所有3D点
+   * 2. 对每个footprint顶点进行射线检测
+   * 3. 检查footprint内部是否有障碍点
+   *
+   * @param position 机器人位置
+   * @param footprint 机器人footprint顶点
+   * @param inscribed_radius 内切半径
+   * @param circumscribed_radius 外接半径
+   * @return 代价值，负值表示碰撞，0-1表示通过
+   */
   double PointGrid::footprintCost(const geometry_msgs::Point& position, const std::vector<geometry_msgs::Point>& footprint,
       double inscribed_radius, double circumscribed_radius){
     //the half-width of the circumscribed sqaure of the robot is equal to the circumscribed radius

@@ -31,36 +31,66 @@
  *  ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  *  POSSIBILITY OF SUCH DAMAGE.
  *********************************************************************/
+/**
+ * @file map_grid.cpp
+ * @brief 地图网格实现文件
+ *
+ * MapGrid类用于存储和管理局部代价地图
+ * 用于路径规划和轨迹评分
+ */
+
 #include <base_local_planner/map_grid.h>
 #include <costmap_2d/cost_values.h>
 using namespace std;
 
 namespace base_local_planner{
 
+  /**
+   * @brief 默认构造函数
+   *
+   * 创建一个空的地图网格,尺寸为0x0
+   */
   MapGrid::MapGrid()
     : size_x_(0), size_y_(0)
   {
   }
 
-  MapGrid::MapGrid(unsigned int size_x, unsigned int size_y) 
+  /**
+   * @brief 带参构造函数
+   *
+   * @param size_x 网格宽度(列数)
+   * @param size_y 网格高度(行数)
+   */
+  MapGrid::MapGrid(unsigned int size_x, unsigned int size_y)
     : size_x_(size_x), size_y_(size_y)
   {
     commonInit();
   }
 
+  /**
+   * @brief 拷贝构造函数
+   * @param mg 要拷贝的MapGrid
+   */
   MapGrid::MapGrid(const MapGrid& mg){
     size_y_ = mg.size_y_;
     size_x_ = mg.size_x_;
     map_ = mg.map_;
   }
 
+  /**
+   * @brief 公共初始化函数
+   *
+   * 分配网格内存并初始化每个单元格的位置信息
+   */
   void MapGrid::commonInit(){
     //don't allow construction of zero size grid
     ROS_ASSERT(size_y_ != 0 && size_x_ != 0);
 
+    // 调整网格大小
     map_.resize(size_y_ * size_x_);
 
     //make each cell aware of its location in the grid
+    // 让每个单元格知道自己在网格中的位置
     for(unsigned int i = 0; i < size_y_; ++i){
       for(unsigned int j = 0; j < size_x_; ++j){
         unsigned int id = size_x_ * i + j;
@@ -70,6 +100,13 @@ namespace base_local_planner{
     }
   }
 
+  /**
+   * @brief 获取网格索引
+   *
+   * @param x x坐标
+   * @param y y坐标
+   * @return 网格索引
+   */
   size_t MapGrid::getIndex(int x, int y){
     return size_x_ * y + x;
   }

@@ -17,28 +17,73 @@
 
 namespace base_local_planner {
 
+/**
+ * @class LatchedStopRotateController
+ * @brief 锁定停止旋转控制器
+ *
+ * 用于处理机器人到达目标位置后的停止和旋转行为
+ * 特性:
+ * - 锁定XY容差:一旦机器人进入目标区域,锁定XY位置,不再离开
+ * - 停止控制:考虑加速度限制的安全停止
+ * - 目标朝向:到达目标位置后,旋转到目标朝向
+ */
 class LatchedStopRotateController {
 public:
+  /**
+   * @brief 构造函数
+   *
+   * @param name 控制器名称
+   */
   LatchedStopRotateController(const std::string& name = "");
+  
+  /**
+   * @brief 析构函数
+   */
   virtual ~LatchedStopRotateController();
 
+  /**
+   * @brief 检查是否到达目标位置
+   *
+   * @param planner_util 局部规划器工具
+   * @param global_pose 机器人全局位姿
+   * @return true:已到达位置目标
+   */
   bool isPositionReached(LocalPlannerUtil* planner_util,
                          const geometry_msgs::PoseStamped& global_pose);
 
+  /**
+   * @brief 检查是否到达目标(位置+朝向)
+   *
+   * @param planner_util 局部规划器工具
+   * @param odom_helper 里程计辅助工具
+   * @param global_pose 机器人全局位姿
+   * @return true:已完全到达目标
+   */
   bool isGoalReached(LocalPlannerUtil* planner_util,
       OdometryHelperRos& odom_helper,
       const geometry_msgs::PoseStamped& global_pose);
 
+  /**
+   * @brief 重置锁定状态
+   *
+   * 清除XY容差锁定,允许机器人重新进入目标区域
+   */
   void resetLatching() {
     xy_tolerance_latch_ = false;
   }
 
   /**
-   * @brief Stop the robot taking into account acceleration limits
-   * @param  global_pose The pose of the robot in the global frame
-   * @param  robot_vel The velocity of the robot
-   * @param  cmd_vel The velocity commands to be filled
-   * @return  True if a valid trajectory was found, false otherwise
+   * @brief 考虑加速度限制的安全停止
+   *
+   * 生成安全的停止命令,使机器人考虑加速度限制停下来
+   *
+   * @param global_pose 机器人全局位姿
+   * @param robot_vel 机器人速度
+   * @param cmd_vel 输出:速度命令
+   * @param acc_lim 加速度限制
+   * @param sim_period 仿真周期
+   * @param obstacle_check 障碍物检查函数
+   * @return true:生成了有效轨迹
    */
   bool stopWithAccLimits(const geometry_msgs::PoseStamped& global_pose,
       const geometry_msgs::PoseStamped& robot_vel,
@@ -50,12 +95,19 @@ public:
                             Eigen::Vector3f vel_samples)> obstacle_check);
 
   /**
-   * @brief Once a goal position is reached... rotate to the goal orientation
-   * @param  global_pose The pose of the robot in the global frame
-   * @param  robot_vel The velocity of the robot
-   * @param  goal_th The desired th value for the goal
-   * @param  cmd_vel The velocity commands to be filled
-   * @return  True if a valid trajectory was found, false otherwise
+   * @brief 旋转到目标朝向
+   *
+   * 当机器人到达目标位置后,旋转到目标朝向
+   *
+   * @param global_pose 机器人全局位姿
+   * @param robot_vel 机器人速度
+   * @param goal_th 目标朝向角
+   * @param cmd_vel 输出:速度命令
+   * @param acc_lim 加速度限制
+   * @param sim_period 仿真周期
+   * @param limits 规划器限制参数
+   * @param obstacle_check 障碍物检查函数
+   * @return true:生成了有效轨迹
    */
   bool rotateToGoal(const geometry_msgs::PoseStamped& global_pose,
       const geometry_msgs::PoseStamped& robot_vel,
@@ -68,6 +120,20 @@ public:
                             Eigen::Vector3f vel,
                             Eigen::Vector3f vel_samples)> obstacle_check);
 
+  /**
+   * @brief 计算停止或旋转的速度命令
+   *
+   * 根据情况决定是停止还是旋转到目标朝向
+   *
+   * @param cmd_vel 输出:速度命令
+   * @param acc_lim 加速度限制
+   * @param sim_period 仿真周期
+   * @param planner_util 局部规划器工具
+   * @param odom_helper 里程计辅助工具
+   * @param global_pose 机器人全局位姿
+   * @param obstacle_check 障碍物检查函数
+   * @return true:成功生成命令
+   */
   bool computeVelocityCommandsStopRotate(geometry_msgs::Twist& cmd_vel,
       Eigen::Vector3f acc_lim,
       double sim_period,
@@ -79,14 +145,19 @@ public:
                             Eigen::Vector3f vel_samples)> obstacle_check);
 
 private:
+  /**
+   * @brief 符号函数
+   * @return x的正负符号
+   */
   inline double sign(double x){
     return x < 0.0 ? -1.0 : 1.0;
   }
 
 
-  // whether to latch at all, and whether in this turn we have already been in goal area
-  bool latch_xy_goal_tolerance_, xy_tolerance_latch_;
-  bool rotating_to_goal_;
+  // 锁定相关标志
+  bool latch_xy_goal_tolerance_; ///< 是否启用XY容差锁定
+  bool xy_tolerance_latch_; ///< 当前是否已锁定XY容差
+  bool rotating_to_goal_; ///< 是否正在旋转到目标朝向
 };
 
 } /* namespace base_local_planner */

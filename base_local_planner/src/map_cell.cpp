@@ -32,21 +32,46 @@
  *  POSSIBILITY OF SUCH DAMAGE.
  *********************************************************************/
 
+/**
+ * @file map_cell.cpp
+ * @brief 地图单元实现文件
+ *
+ * MapCell表示代价地图中的一个单元格
+ * 用于存储路径距离、目标距离等信息
+ */
+
 #include <base_local_planner/map_cell.h>
 
 namespace base_local_planner{
 
-  MapCell::MapCell()
-    : cx(0), cy(0),
-      target_dist(DBL_MAX),
-      target_mark(false),
-      within_robot(false)
-  {}
+/**
+ * @brief 默认构造函数
+ *
+ * 初始化地图单元:
+ * - cx, cy: 网格坐标为(0,0)
+ * - target_dist: 到目标点的距离设为最大(DBL_MAX，表示未计算)
+ * - target_mark: 未标记为目标点
+ * - within_robot: 不在机器人足迹内
+ */
+MapCell::MapCell()
+  : cx(0), cy(0),
+    target_dist(DBL_MAX),
+    target_mark(false),
+    within_robot(false)
+{}
 
-  MapCell::MapCell(const MapCell& mc)
-    : cx(mc.cx), cy(mc.cy),
-      target_dist(mc.target_dist),
-      target_mark(mc.target_mark),
-      within_robot(mc.within_robot)
-  {}
+/**
+ * @brief 拷贝构造函数
+ *
+ * 从另一个MapCell拷贝所有属性
+ *
+ * @param mc 要拷贝的源MapCell
+ */
+MapCell::MapCell(const MapCell& mc)
+  : cx(mc.cx), cy(mc.cy),
+    target_dist(mc.target_dist),
+    target_mark(mc.target_mark),
+    within_robot(mc.within_robot)
+{}
+
 };
